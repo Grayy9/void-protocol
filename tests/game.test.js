@@ -18,4 +18,8 @@ test('game transitions: centered aim, upgrade freeze, choose once, boss and clea
 
 
  run("selectedRole='blade';start();player.pitch=0;enemies=[{...enemyStats('grunt',1),x:0,z:-8,maxHp:60,phase:0,flash:0,cool:99}];bolts=[{x:0,y:1.5,z:-9,life:3,delay:0,vx:0,vz:-11,damage:12}];fire()");assert.equal(run('ammo'),30);assert.ok(run('enemies[0].hp')<=0);assert.equal(run('bolts[0].life'),0);run("shotCD=0;enemies=[{...enemyStats('grunt',1),x:15,z:40,maxHp:60,phase:0,flash:0,cool:99}];player.pitch=-.2;launchHook()");assert.ok(run('grapple'));const oldZ=run('player.z');run('update(.1)');assert.ok(run('player.z')>oldZ);const cd=run('hookCD');run('pause();update(1)');assert.equal(run('hookCD'),cd);run("start()");assert.equal(run('grapple'),null);assert.equal(run('hookCD'),0);
+
+ run("selectedRole='rifle';start();player.pitch=0;player.yaw=0;applyBuff(stats,'pierce');enemies=[{...enemyStats('grunt',1),x:0,z:-8,hp:100,maxHp:100},{...enemyStats('grunt',1),x:0,z:-6,hp:100,maxHp:100}];fire()");assert.equal(run('enemies[0].hp'),70);assert.equal(run('enemies[1].hp'),70);assert.equal(run('ammo'),29);
+ run("hp=50;applyBuff(stats,'killheal');applyBuff(stats,'leech');enemies[0].hp=10;strikeEnemy(enemies[0],100)");assert.ok(Math.abs(run('hp')-53.3)<.00001);
+ run("shield=20;shieldTime=4;takeDamage(12)");assert.equal(run('shield'),8);assert.ok(Math.abs(run('hp')-53.3)<.00001);run("applyBuff(stats,'regen');enemies.forEach(e=>e.cool=99);update(.1)");assert.ok(run('hp')>53.3);
 });
