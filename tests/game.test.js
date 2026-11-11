@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
+import * as blade from '../dist/blade.js';
 import * as attacks from '../dist/attacks.js';
 import * as buffHud from '../dist/buff-hud.js';
 import * as combat from '../dist/combat.js';
@@ -9,10 +10,12 @@ import * as progression from '../dist/progression.js';
 test('game transitions: centered aim, upgrade freeze, choose once, boss and clean restart',()=>{
  const events={},nodes={};const context=new Proxy({},{get:()=>()=>{}});const node=()=>({style:{},hidden:false,children:[],textContent:'',setAttribute(){},getContext:()=>context,addEventListener:(name,fn)=>events['canvas:'+name]=fn,replaceChildren(){this.children=[]},append(b){this.children.push(b)}});
  const document={getElementById:id=>nodes[id]??=node(),querySelectorAll:()=>[],addEventListener(){},createElement:node,body:{classList:{add(){},remove(){}}},exitPointerLock(){}};
- const sandbox={...combat,...progression,...buffHud,...attacks,document,innerWidth:1280,innerHeight:720,devicePixelRatio:1,addEventListener:(name,fn)=>events[name]=fn,matchMedia:()=>({matches:false}),performance:{now:()=>0},requestAnimationFrame(){},console,Math};sandbox.window=sandbox;
+ const sandbox={...combat,...progression,...buffHud,...attacks,...blade,document,innerWidth:1280,innerHeight:720,devicePixelRatio:1,addEventListener:(name,fn)=>events[name]=fn,matchMedia:()=>({matches:false}),performance:{now:()=>0},requestAnimationFrame(){},console,Math};sandbox.window=sandbox;
  vm.createContext(sandbox);vm.runInContext(fs.readFileSync(new URL('../dist/game.js',import.meta.url),'utf8').replace(/^import .*?;\r?\n/gm,''),sandbox);
  const run=s=>vm.runInContext(s,sandbox);run('start()');events.mousemove({movementX:100,movementY:25,buttons:0});assert.ok(run('player.yaw')>0);assert.equal(run('aim.x'),.5);assert.equal(run('aim.y'),.5);
  run('enemies.forEach(e=>e.hp=0); update(.01)');assert.equal(run('state'),'upgrade');assert.equal(nodes['buff-options'].children.length,3);const hp=run('hp');run('update(10)');assert.equal(run('hp'),hp);const choose=nodes['buff-options'].children[0].onclick;choose();choose();assert.equal(run('wave'),2);assert.equal(run('stats.chosen.length'),1);assert.equal(run('state'),'playing');run('wave=4;spawnWave()');assert.ok(run("enemies.some(e=>e.type==='boss')"));run('start()');assert.equal(run('stats.chosen.length'),0);assert.equal(run('stats.damage'),30);assert.equal(run('wave'),1);
  run("enemies=[{...enemyStats('elite',2),x:0,z:-6,maxHp:140,hp:140,cool:0,phase:0,flash:0,attackIndex:1}]; update(.01)");assert.equal(run('enemies[0].attack.kind'),'dash');assert.equal(run('hp'),100);const remaining=run('enemies[0].attack.remaining');run("pause();update(1)");assert.equal(run('enemies[0].attack.remaining'),remaining);run("state='playing';enemies[0].hp=0;update(.1)");assert.equal(run('hp'),100);assert.equal(run('state'),'upgrade');
 
+
+ run("selectedRole='blade';start();player.pitch=0;enemies=[{...enemyStats('grunt',1),x:0,z:-8,maxHp:60,phase:0,flash:0,cool:99}];bolts=[{x:0,y:1.5,z:-9,life:3,delay:0,vx:0,vz:-11,damage:12}];fire()");assert.equal(run('ammo'),30);assert.ok(run('enemies[0].hp')<=0);assert.equal(run('bolts[0].life'),0);run("shotCD=0;enemies=[{...enemyStats('grunt',1),x:15,z:40,maxHp:60,phase:0,flash:0,cool:99}];player.pitch=-.2;launchHook()");assert.ok(run('grapple'));const oldZ=run('player.z');run('update(.1)');assert.ok(run('player.z')>oldZ);const cd=run('hookCD');run('pause();update(1)');assert.equal(run('hookCD'),cd);run("start()");assert.equal(run('grapple'),null);assert.equal(run('hookCD'),0);
 });

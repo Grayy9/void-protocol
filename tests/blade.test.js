@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {slashHits,hookTarget,hookStep} from '../dist/blade.js';
+test('slash hits forward targets and projectiles but respects cover, height and facing',()=>{const p={x:0,z:0,yaw:0,pitch:0},e={x:0,z:3};assert.ok(slashHits(p,e,[]));assert.equal(slashHits(p,{x:0,z:-2},[]),false);assert.equal(slashHits(p,{x:0,z:7},[]),false);assert.equal(slashHits(p,{...e,y:8},[]),false);assert.equal(slashHits(p,e,[{x:0,z:1,w:3,d:1}]),false)});
+test('grapple uses reachable anchors and cannot tunnel through obstacles',()=>{const p={x:0,z:0},ray={dx:0,dz:1,slope:-.2};const goal=hookTarget(p,ray,[]);assert.ok(goal.z>7&&goal.z<10);assert.equal(hookTarget(p,{...ray,slope:.5},[]),null);const step=hookStep(p,{x:0,z:20},1,[{x:0,z:4,w:3,d:2}]);assert.ok(step.z<3);assert.equal(step.done,true)});
