@@ -1,0 +1,5 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {planAttack,releaseAttack} from '../dist/attacks.js';
+test('distinct attacks rotate by class and lock the warning target',()=>{const p={x:4,z:10};const e={x:0,z:0,type:'elite',damage:16,hp:140,maxHp:140};let a=planAttack(e,p);p.x=99;assert.equal(a.target.x,4);assert.equal(a.kind,'snipe');assert.equal(releaseAttack(e,a).length,1);assert.equal(planAttack(e,p).kind,'dash');const boss={...e,type:'boss',attackIndex:0};assert.equal(planAttack(boss,p).kind,'ring');assert.equal(planAttack(boss,p).kind,'bombard');assert.ok(a.windup>=.8)});
+test('burst has staggered shots, ring is radial and rage intensifies it',()=>{const e={x:0,z:0,type:'grunt',damage:12,hp:60,maxHp:60},p={x:0,z:10};let shots=releaseAttack(e,planAttack(e,p));assert.equal(shots.length,3);assert.ok(shots[2].delay>shots[0].delay);e.type='boss';e.attackIndex=0;const normal=releaseAttack(e,planAttack(e,p));e.hp=20;e.attackIndex=0;const rage=releaseAttack(e,planAttack(e,p));assert.ok(rage.length>normal.length);assert.ok(normal.some(b=>b.vz<0))});
