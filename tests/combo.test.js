@@ -1,0 +1,4 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {swingPose,nextStage,REST_POSE} from '../dist/combo.js';
+test('three swings travel down-right, up-right and vertically down',()=>{const sample=(stage,u)=>swingPose({stage,elapsed:u,duration:1,from:REST_POSE});for(const stage of [0,1]){const a=sample(stage,.18),b=sample(stage,.72);assert.ok(b.tx>a.tx);assert.ok(stage===0?b.ty>a.ty:b.ty<a.ty)}const a=sample(2,.18),b=sample(2,.72);assert.equal(a.tx,b.tx);assert.ok(b.ty>a.ty)});
+test('next swing starts from exact previous pose, loops and resets after a gap',()=>{const previous=swingPose({stage:0,elapsed:.42,duration:.42,from:REST_POSE});assert.deepEqual(swingPose({stage:1,elapsed:0,duration:.42,from:previous}),previous);assert.equal(nextStage(0,.5),1);assert.equal(nextStage(2,.5),0);assert.equal(nextStage(1,1.5),0)});
