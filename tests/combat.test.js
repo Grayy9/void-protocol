@@ -9,3 +9,5 @@ test('reload uses available reserve and respects capacity',()=>{assert.deepEqual
 test('aiming above a foreground grunt hits the exposed boss in either list order',()=>{const grunt={x:0,z:4,hp:60,scale:1},boss={x:0,z:8,hp:1100,scale:2.3};for(const list of [[grunt,boss],[boss,grunt]]){assert.equal(targetOnRay(0,0,0,1,list,[],.4),boss);assert.equal(targetOnRay(0,0,0,1,list,[],0),grunt);assert.equal(targetOnRay(0,0,0,1,list,[],1),null)}assert.equal(targetOnRay(0,0,0,1,[grunt,boss],[{x:0,z:6,w:2,d:2}],.4),boss)});
 
 test('exposed boss above cover can be hit, descending rays still collide',()=>{const b={x:0,z:4,w:2,d:2},boss={x:0,z:9,hp:100,scale:2.3};assert.equal(rayBox(0,0,0,1,b,.5),Infinity);assert.equal(targetOnRay(0,0,0,1,[boss],[b],.5),boss);assert.notEqual(rayBox(0,0,0,1,b,-.5,4),Infinity)});
+
+test("laser target detection matches 90 metre visual range",()=>{assert.equal(targetOnRay(0,0,0,1,[{x:0,z:95,hp:100}],[],0),null);assert.ok(targetOnRay(0,0,0,1,[{x:0,z:89,hp:100}],[],0))});

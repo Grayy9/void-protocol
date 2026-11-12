@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
+import * as v11 from '../dist/v11.js';
 import * as blade from '../dist/blade.js';
 import * as attacks from '../dist/attacks.js';
 import * as buffHud from '../dist/buff-hud.js';
@@ -10,7 +11,7 @@ import * as progression from '../dist/progression.js';
 test('game transitions: centered aim, upgrade freeze, choose once, boss and clean restart',()=>{
  const events={},nodes={};const context=new Proxy({},{get:()=>()=>{}});const node=()=>({style:{},hidden:false,children:[],textContent:'',setAttribute(){},getContext:()=>context,addEventListener:(name,fn)=>events['canvas:'+name]=fn,replaceChildren(){this.children=[]},append(b){this.children.push(b)}});
  const document={getElementById:id=>nodes[id]??=node(),querySelectorAll:()=>[],addEventListener(){},createElement:node,body:{classList:{add(){},remove(){}}},exitPointerLock(){}};
- const sandbox={...combat,...progression,...buffHud,...attacks,...blade,document,innerWidth:1280,innerHeight:720,devicePixelRatio:1,addEventListener:(name,fn)=>events[name]=fn,matchMedia:()=>({matches:false}),performance:{now:()=>0},requestAnimationFrame(){},console,Math};sandbox.window=sandbox;
+ const sandbox={...combat,...progression,...buffHud,...attacks,...blade,...v11,document,innerWidth:1280,innerHeight:720,devicePixelRatio:1,addEventListener:(name,fn)=>events[name]=fn,matchMedia:()=>({matches:false}),performance:{now:()=>0},requestAnimationFrame(){},console,Math};sandbox.window=sandbox;
  vm.createContext(sandbox);vm.runInContext(fs.readFileSync(new URL('../dist/game.js',import.meta.url),'utf8').replace(/^import .*?;\r?\n/gm,''),sandbox);
  const run=s=>vm.runInContext(s,sandbox);run('start()');events.mousemove({movementX:100,movementY:25,buttons:0});assert.ok(run('player.yaw')>0);assert.equal(run('aim.x'),.5);assert.equal(run('aim.y'),.5);
  run('enemies.forEach(e=>e.hp=0); update(.01)');assert.equal(run('state'),'upgrade');assert.equal(nodes['buff-options'].children.length,3);const hp=run('hp');run('update(10)');assert.equal(run('hp'),hp);const choose=nodes['buff-options'].children[0].onclick;choose();choose();assert.equal(run('wave'),2);assert.equal(run('stats.chosen.length'),1);assert.equal(run('state'),'playing');run('wave=4;spawnWave()');assert.ok(run("enemies.some(e=>e.type==='boss')"));run('start()');assert.equal(run('stats.chosen.length'),0);assert.equal(run('stats.damage'),30);assert.equal(run('wave'),1);
@@ -22,4 +23,7 @@ test('game transitions: centered aim, upgrade freeze, choose once, boss and clea
  run("selectedRole='rifle';start();player.pitch=0;player.yaw=0;applyBuff(stats,'pierce');enemies=[{...enemyStats('grunt',1),x:0,z:-8,hp:100,maxHp:100},{...enemyStats('grunt',1),x:0,z:-6,hp:100,maxHp:100}];fire()");assert.equal(run('enemies[0].hp'),70);assert.equal(run('enemies[1].hp'),70);assert.equal(run('ammo'),29);
  run("hp=50;applyBuff(stats,'killheal');applyBuff(stats,'leech');enemies[0].hp=10;strikeEnemy(enemies[0],100)");assert.ok(Math.abs(run('hp')-53.3)<.00001);
  run("shield=20;shieldTime=4;takeDamage(12)");assert.equal(run('shield'),8);assert.ok(Math.abs(run('hp')-53.3)<.00001);run("applyBuff(stats,'regen');enemies.forEach(e=>e.cool=99);update(.1)");assert.ok(run('hp')>53.3);
+
+ run("selectedRole='blade';start();applyBuff(stats,'regen');hp=50;player.pitch=-.2;launchHook();enemies[0].attack=planAttack(enemies[0],player);openDetails()");assert.equal(run('state'),'details');const frozen=run('[hp,hookCD,player.z,enemies[0].attack.remaining].join()');run('update(2)');assert.equal(run('[hp,hookCD,player.z,enemies[0].attack.remaining].join()'),frozen);assert.equal(nodes['detail-buffs'].children.length,18);run('closeDetails()');assert.equal(run('state'),'playing');run('pause();openDetails();closeDetails()');assert.equal(run('state'),'paused');
+ run("resume();shield=20;stats.dodge=0;takeDamage(200,'轨道轰炸')");assert.equal(run('state'),'dead');assert.equal(run('report.lastSource'),'轨道轰炸');assert.ok(nodes['report-source'].textContent.includes('轨道轰炸'));assert.equal(nodes['run-report'].hidden,false);run('start()');assert.equal(run('report.damage'),0);assert.equal(run('report.parries'),0);assert.equal(nodes['run-report'].hidden,true);
 });
