@@ -1,5 +1,5 @@
 // Procedural meshes share the existing world projection and depth sorting.
-const palettes={grunt:{armor:'#384b63',edge:'#71849d',dark:'#142332',glow:'#ff6399'},elite:{armor:'#784331',edge:'#bf8564',dark:'#302322',glow:'#ffb95c'},mini:{armor:'#655d40',edge:'#b0a174',dark:'#292c29',glow:'#ffdf75'},boss:{armor:'#49375d',edge:'#9983b6',dark:'#211c32',glow:'#e78bff'}};
+const palettes={drone:{armor:'#34616f',edge:'#83bbc4',dark:'#182d3b',glow:'#78e8ff'},grunt:{armor:'#384b63',edge:'#71849d',dark:'#142332',glow:'#ff6399'},elite:{armor:'#784331',edge:'#bf8564',dark:'#302322',glow:'#ffb95c'},mini:{armor:'#655d40',edge:'#b0a174',dark:'#292c29',glow:'#ffdf75'},boss:{armor:'#49375d',edge:'#9983b6',dark:'#211c32',glow:'#e78bff'}};
 function mesh(transform,polygon,line,palette,detail=true){
  const face=(points,color,glow=false)=>polygon(points.map(transform),color,glow);
  const edge=(a,b,color=palette.glow,width=1)=>line(transform(a),transform(b),color,width,true);
@@ -33,6 +33,7 @@ export function drawEnemy(e,{polygon,line},time,viewer){
  const moving=!e.attack&&!e.dash&&Math.hypot(e.x-viewer.x,e.z-viewer.z)>3,step=moving?Math.sin(time*5+e.phase)*.12:0;
  const transform=([x,y,z])=>[e.x+(x*c+z*s)*scale,(y+bob)*scale,e.z+(-x*s+z*c)*scale];
  const m=mesh(transform,polygon,line,p,Math.hypot(e.x-viewer.x,e.z-viewer.z)/scale<28),{cube,armor,face,edge}=m;
+ if(type==='drone'){const hover=Math.sin(time*3+e.phase)*.12;armor(0,1.4+hover,0,.8,.62,.7);face([[-.24,1.8+hover,-.37],[.24,1.8+hover,-.37],[.16,1.6+hover,-.37],[-.16,1.6+hover,-.37]],p.glow,true);for(const side of [-1,1]){face([[side*.28,1.65+hover,0],[side*.7,1.5+hover,.1],[side*.62,1.94+hover,.3]],p.edge);cube(side*.51,1.2+hover,.04,.24,.2,.46);edge([side*.52,1.2+hover,-.1],[side*.52,1+hover,-.1],p.glow,3)}return}
  // Split legs, knee guards, pointed feet and segmented torso.
  for(const side of [-1,1]){const x=side*.25,zz=side*step;cube(x,.12,zz,.22,.65,.27,p.dark);armor(x,.39,zz-.14,.29,.31,.16);face([[x-.16,.08,zz-.12],[x+.16,.08,zz-.12],[x+.1,.08,zz-.46],[x-.09,.08,zz-.46]],p.edge);cube(x,.78,0,.22,.2,.25,p.dark)}
  armor(0,.85,0,.88,.92,.53);face([[-.32,1.59,-.28],[0,1.72,-.39],[.32,1.59,-.28],[0,1.2,-.39]],p.edge);face([[-.13,1.48,-.405],[0,1.61,-.405],[.13,1.48,-.405],[0,1.31,-.405]],p.glow,true);
