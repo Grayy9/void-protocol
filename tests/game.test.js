@@ -34,4 +34,7 @@ test('game transitions: centered aim, upgrade freeze, choose once, boss and clea
  run("selectedRole='blade';start();fire()");assert.equal(run('comboStage'),0);run('shotCD=0;fire()');assert.equal(run('comboStage'),1);run('shotCD=0;fire()');assert.equal(run('comboStage'),2);run('shotCD=0;fire()');assert.equal(run('comboStage'),0);run('openDetails()');const swingTime=run('bladeSwing.elapsed');run('update(2)');assert.equal(run('bladeSwing.elapsed'),swingTime);run('closeDetails();comboGap=1.5;shotCD=0;fire()');assert.equal(run('comboStage'),0);run('start()');assert.equal(run('bladeSwing'),null);
 
  run("selectedRole='rifle';start();player.pitch=0;enemies=[{...enemyStats('grunt',1),x:0,z:-8,hp:100,maxHp:100,cool:99}];activeSkill()");assert.equal(run('ammo'),26);assert.equal(run('enemies[0].hp'),25);assert.equal(run('report.skills'),1);run('activeSkill()');assert.equal(run('report.skills'),1);run('openDetails()');const skill=run('skillCD');run('update(2)');assert.equal(run('skillCD'),skill);run('closeDetails();start()');assert.equal(run('skillCD'),0);
+ run("shooting=true;aiming=true");events.mouseup({button:2});assert.equal(run('shooting'),true);assert.equal(run('aiming'),false);events.mouseup({button:0});assert.equal(run('shooting'),false);
+ run("shooting=true;aiming=true");events.mouseup({button:0});assert.equal(run('aiming'),true);events.mouseup({button:2});assert.equal(run('aiming'),false);
+
 });
