@@ -37,4 +37,6 @@ test('game transitions: centered aim, upgrade freeze, choose once, boss and clea
  run("shooting=true;aiming=true");events.mouseup({button:2});assert.equal(run('shooting'),true);assert.equal(run('aiming'),false);events.mouseup({button:0});assert.equal(run('shooting'),false);
  run("shooting=true;aiming=true");events.mouseup({button:0});assert.equal(run('aiming'),true);events.mouseup({button:2});assert.equal(run('aiming'),false);
 
+ run("start();enemies.forEach(e=>e.cool=99)");events.mousemove({movementX:0,movementY:0,clientX:1279,clientY:360});const edgeYaw=run('player.yaw');run('update(.1);update(.1)');assert.ok(run('player.yaw')>edgeYaw+.2);events.mousemove({movementX:0,movementY:0,clientX:640,clientY:360});const centerYaw=run('player.yaw');run('update(.1)');assert.equal(run('player.yaw'),centerYaw);run('document.pointerLockElement=canvas;edgeLook={x:1279,y:360}');run('update(.1)');assert.equal(run('player.yaw'),centerYaw);run('document.pointerLockElement=null;pause()');assert.equal(run('edgeLook'),null);
+
 });
