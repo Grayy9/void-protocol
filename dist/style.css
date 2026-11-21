@@ -14,3 +14,8 @@ body.playing #world{cursor:none}
 
 /* Fixed center avoids repeated style writes in the render loop. */
 #crosshair,#hitmarker{left:50%;top:50%}
+
+/* Different confirmations remain at the centered reticle. */
+#hitmarker[data-kind=kill]{color:#ffcb79;text-shadow:0 0 14px #ff925f;transform:translate(-50%,-50%) scale(1.18)}
+#hitmarker[data-kind=critical]{color:#ffe699;text-shadow:0 0 10px #ffc44f}
+#hitmarker[data-kind=parry]{color:#93ffe6;text-shadow:0 0 10px #51e8cc}
