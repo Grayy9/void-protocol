@@ -9,4 +9,5 @@
 - Fixed the menu footer release marker, which still displayed v1.2.5.
 - `npm test`: 57/57 pass. All 12 `dist/*.js` files pass `node --check`; `git diff --check` passes.
 - At 375×812, browser-computed styles confirm 48×48px targets, 8px gaps, 12px side insets, and 368px combined control width. The browser viewport did not emulate a coarse pointer, so visual appearance of the touch overlay itself was not asserted.
-- Next: rerun final checks, package/push source, and deploy the confirmed owner-private Site.
+- Site workflow pushed commit `291182943df4c056ca0c2c8df779187703717c21` and packaged the static release archive.
+- Private deployment returned `succeeded` at `https://void-protocol-gn202.tameden3.chatgpt.site`; owner-only audience was preserved.
