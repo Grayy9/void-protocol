@@ -15,3 +15,7 @@
 - Updated README and docs/v1.2.4-release.md; preparing archive and publication.
 - Follow-up review accepted pause and HUD fixes; identified short-height layout edge. Added compact layout and verified 1280×600 and 700×390 screenshots with separate boss/target/notification regions. Preview tab closed and viewport restored.
 - Current owner-only access confirmed via list_sites returned policy revision 1; preserving it for private deployment. Renewed short-lived source credential for packaging (never stored on disk).
+- Windows helper could not spawn npm directly; checks completed separately, then helper invoked with no remaining commands.
+- Host Node v24.12.0 crashed with native exit 3221226505 during prepare-site-build.cjs file copying. Bundled application Node v24.22.3 prepared identical static output successfully. Reran supported source helper under bundled Node, preserving source and credentials flow.
+- Source helper verified/pushed 4457e8775f1a8ba7dd8eff6eb9ba527ee9906909 and created void-protocol-deploy-v1.2.4.tar.gz. Save-and-deploy-private succeeded with deployment appgdep_6b079f98f62881918d0611e5df0b3f05 and original production URL https://void-protocol-gn202.tameden3.chatgpt.site.
+- Deployment itself is verified by the successful native tool result. No native Pointer Lock validation was possible in IAB; this remains the stated verification limit.

@@ -14,4 +14,4 @@ User request: continue iterating and optimizing the existing game. Keep the exis
 1. Inspect source and baseline checks — complete (36 tests pass).
 2. Add failing behavior tests — complete (missing awareness and details-focus regression reproduced before fixes).
 3. Implement and verify both roles — complete (47 tests, syntax checks, browser flows and narrow-screen fixture checks).
-4. Document, package, preserve private access, deploy — in progress.
+4. Document, package, preserve private access, deploy — complete. Private deployment succeeded at the established URL, deployment appgdep_6b079f98f62881918d0611e5df0b3f05, source 4457e8775f1a8ba7dd8eff6eb9ba527ee9906909.
