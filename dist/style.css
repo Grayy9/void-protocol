@@ -47,3 +47,13 @@ body.playing #world{cursor:none}
 
 /* v1.2.6: mobile combat input targets and sprint */
 @media(max-width:700px){.dpad{left:max(12px,env(safe-area-inset-left));bottom:calc(160px + env(safe-area-inset-bottom));grid-template-columns:repeat(3,48px);gap:8px}.dpad button,.touch-actions button{width:48px;min-width:48px;height:48px;min-height:48px;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}.dpad button:active,.touch-actions button:active{background:#16433fe8;border-color:#a7ffe4;transform:scale(.97)}.touch-actions{right:max(12px,env(safe-area-inset-right));bottom:calc(160px + env(safe-area-inset-bottom));gap:8px}#touch p{right:max(12px,env(safe-area-inset-right));bottom:calc(230px + env(safe-area-inset-bottom))}}
+
+/* v1.2.7: adjustable look control */
+.look-control{width:min(330px,90vw);margin:0 0 16px;padding:10px 12px;border:1px solid #69d7d344;background:#07141cbb}
+.look-control label{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#c4e4e1;font-size:12px;letter-spacing:1px}
+.look-control output{color:var(--cyan);font:600 13px Consolas,monospace;font-variant-numeric:tabular-nums}
+.look-control input[type=range]{display:block;width:100%;min-height:44px;margin:3px 0;accent-color:var(--cyan);cursor:pointer;touch-action:pan-y}
+.look-control input[type=range]:focus-visible{outline:2px solid #efff83;outline-offset:2px}
+.look-control small{display:block;color:#a3b3bf;font-size:11px;line-height:1.5}
+.pause-look-control{margin:0 0 8px}
+@media(max-height:760px){body:has(#role-picker) .look-control{margin-bottom:10px;padding:8px 10px}}
