@@ -19,3 +19,25 @@ body.playing #world{cursor:none}
 #hitmarker[data-kind=kill]{color:#ffcb79;text-shadow:0 0 14px #ff925f;transform:translate(-50%,-50%) scale(1.18)}
 #hitmarker[data-kind=critical]{color:#ffe699;text-shadow:0 0 10px #ffc44f}
 #hitmarker[data-kind=parry]{color:#93ffe6;text-shadow:0 0 10px #51e8cc}
+
+/* Target identification shares the weapon's center ray. */
+#target-panel{position:absolute;left:50%;top:calc(50% - 148px);transform:translateX(-50%);width:min(280px,70vw);padding:10px 14px;background:linear-gradient(90deg,#07131be8,#0d2630eb);border-left:2px solid #ffbb8c;box-shadow:0 6px 25px #02070d70;text-align:left}
+#target-name{display:block;color:#fff0de;font-size:14px;line-height:1.5;letter-spacing:1px}
+#target-meta{display:block;margin:3px 0 8px;color:#d2dfe5;font:14px/1.5 Consolas,'Microsoft YaHei',sans-serif}
+.target-track{height:3px;background:#e5a37733;overflow:hidden}
+#target-health{display:block;height:100%;background:#ffbb8c;transform-origin:left center}
+#target-panel[data-state=reachable]{border-left-color:#93ffe6}
+#target-panel[data-state=reachable] #target-health{background:#93ffe6}
+#crosshair[data-target=reachable]{filter:drop-shadow(0 0 4px #93ffe6)}
+#crosshair[data-target=reachable]:before,#crosshair[data-target=reachable]:after,#crosshair[data-target=reachable] i,#crosshair[data-target=reachable] b{background:#fff4c9}
+#crosshair[data-target=distant]{filter:drop-shadow(0 0 3px #ffbb8c)}
+/* A rotating arc points toward the latest incoming attack. */
+#damage-direction{position:absolute;left:50%;top:50%;width:166px;height:166px;border:3px solid transparent;border-top-color:#ff7391;border-radius:50%;filter:drop-shadow(0 0 5px #ff3d66);pointer-events:none}
+#damage-direction:before{content:'';position:absolute;top:-7px;left:calc(50% - 5px);width:10px;height:10px;background:#ffd0da;clip-path:polygon(0 0,100% 0,50% 100%)}
+#damage-direction[data-kind=shield]{border-top-color:#93ffe6;filter:drop-shadow(0 0 5px #51e8cc)}
+#damage-direction[data-kind=shield]:before{background:#c2fff2}
+#damage-source{position:absolute;left:50%;top:calc(50% + 101px);transform:translateX(-50%);max-width:80%;padding:6px 12px;color:#ffe0e6;background:#190d19da;font-size:14px;line-height:1.5;text-align:center}
+#damage-source:empty{display:none}
+#hud:has(#target-panel:not([hidden])) #notification{top:auto;bottom:145px;max-width:min(680px,75vw);font-size:14px;line-height:1.5;letter-spacing:1px}
+@media(max-width:700px){#boss-panel{top:max(50px,calc(50% - 205px))}#target-panel{top:calc(50% - 133px);padding:7px 10px;width:min(260px,70vw)}#target-meta{margin-bottom:5px}#damage-direction{width:140px;height:140px}#damage-source{top:calc(50% + 82px)}#hud:has(#target-panel:not([hidden])) #notification{top:calc(50% + 130px);bottom:auto;max-width:85vw}}
+@media(max-height:500px){body.playing header{height:42px}.hud-top{top:50px;justify-content:flex-end}.hud-top>div:first-child{display:none}.wave-box{gap:0}.wave-box strong{font-size:28px}.wave-box .tiny{display:none}#details-button{top:52px}#boss-panel{top:45px;width:min(280px,40vw);font-size:12px}#boss-panel small{margin:3px;font-size:10px}#target-panel{top:calc(50% - 107px);padding:6px 10px;width:min(250px,60vw)}#target-name,#target-meta{font-size:12px;line-height:1.3}#target-meta{margin:2px 0 5px}#damage-direction{width:100px;height:100px}#damage-source{top:calc(50% + 62px);font-size:12px;padding:3px 8px}#radar{top:112px;width:65px;height:65px}.hud-bottom{bottom:12px}.hud-bottom strong{font-size:30px}.health-track{width:130px;margin:4px 0}#skill-button{bottom:15px;padding:8px;font-size:12px}#pauseButton{bottom:59px;padding:7px}#hud:has(#target-panel:not([hidden])) #notification{left:auto;right:4.3%;top:calc(50% - 15px);bottom:auto;transform:none;width:28vw;max-width:160px;font-size:12px;line-height:1.3}#threats{left:4.3%;top:110px;bottom:auto;transform:none;max-width:130px;font-size:11px}#buff-tiles{top:155px;max-height:calc(100vh - 245px)}#hook-preview{top:calc(50% + 21px)}}
