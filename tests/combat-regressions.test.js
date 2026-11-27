@@ -84,3 +84,64 @@ test('a later ordinary hit clears the kill color and stale enemies cannot count 
  assert.equal(run('kills'),1);
  assert.equal(nodes.hitmarker['data-kind'],'hit');
 });
+
+test('a charged boss core hit interrupts its attack and amplifies the shot',()=>{
+ const {run}=gameRuntime();
+ run("selectedRole='rifle';start();player.pitch=Math.atan((1.45*2.3-1.7)/8);enemies=[{...enemyStats('boss',5),x:0,z:-3,hp:1100,maxHp:1100,cool:0,flash:0,phase:0,attack:{kind:'bombard',name:'轨道轰炸',windup:1,remaining:1,target:{x:0,z:-11},origin:{x:0,z:-3},radius:3.1,color:'#ff5a68'}}];ammo=30;fire()");
+ assert.equal(run('enemies[0].hp'),1055);
+ assert.equal(run('enemies[0].attack'),null);
+ assert.ok(run('enemies[0].cool')>.5);
+});
+
+test('a charged boss body hit keeps the attack and uses normal damage',()=>{
+ const {run}=gameRuntime();
+ run("selectedRole='rifle';start();player.pitch=0;enemies=[{...enemyStats('boss',5),x:0,z:-3,hp:1100,maxHp:1100,cool:0,flash:0,phase:0,attack:{kind:'bombard',name:'轨道轰炸',windup:1,remaining:1,target:{x:0,z:-11},origin:{x:0,z:-3},radius:3.1,color:'#ff5a68'}}];ammo=30;fire()");
+ assert.equal(run('enemies[0].hp'),1070);
+ assert.ok(run('enemies[0].attack'));
+});
+
+test('Phase Blade slashes and skill beams can interrupt exposed cores',()=>{
+ const {run}=gameRuntime();
+ run("selectedRole='blade';start();player.pitch=Math.atan((1.45*2.3-1.7)/3.5);enemies=[{...enemyStats('boss',5),x:0,z:-7.5,hp:1100,maxHp:1100,cool:0,flash:0,phase:0,attack:{kind:'fan',name:'星环弹幕',windup:1,remaining:1,target:{x:0,z:-11},origin:{x:0,z:-7.5},radius:0,color:'#ff7dce'}}];fire()");
+ assert.equal(run('enemies[0].hp'),1002.5);
+ assert.equal(run('enemies[0].attack'),null);
+ run("shotCD=0;player.z=-11;player.pitch=Math.atan((1.45*2.3-1.7)/8);enemies[0].z=-3;enemies[0].hp=1100;enemies[0].attack={kind:'fan',name:'星环弹幕',windup:1,remaining:1,target:{x:0,z:-11},origin:{x:0,z:-3},radius:0,color:'#ff7dce'};activeSkill()");
+ assert.equal(run('enemies[0].hp'),1017.5);
+ assert.equal(run('enemies[0].attack'),null);
+});
+
+test('the HUD marks an exposed core while the crosshair is on it',()=>{
+ const {run,nodes}=gameRuntime();
+ run("player.pitch=Math.atan((1.45*2.3-1.7)/8);enemies=[{...enemyStats('boss',5),x:0,z:-3,hp:1100,maxHp:1100,cool:0,flash:0,phase:0,attack:{kind:'bombard',name:'轨道轰炸',windup:1,remaining:.7,target:{x:0,z:-11},origin:{x:0,z:-3},radius:3.1,color:'#ff5a68'}}];renderAwareness()");
+ assert.equal(nodes['crosshair']['data-target'],'weakpoint');
+ assert.equal(nodes['target-panel']['data-state'],'weakpoint');
+ assert.match(nodes['target-meta'].textContent,/核心暴露/);
+});
+
+test('blade skill keeps its original three-beam ordinary target coverage',()=>{
+ const {run}=gameRuntime();
+ run("selectedRole='blade';start();player.pitch=0;enemies=[{...enemyStats('grunt',1),x:0,z:-8,hp:60,maxHp:60,cool:999,flash:0,phase:0},{...enemyStats('grunt',1),x:0,z:1,hp:60,maxHp:60,cool:999,flash:0,phase:0}];activeSkill()");
+ assert.equal(run('enemies[0].hp'),5);
+ assert.equal(run('enemies[1].hp'),5);
+});
+
+test('core multiplier does not amplify an electric chain target',()=>{
+ const {run}=gameRuntime();
+ run("selectedRole='rifle';start();applyBuff(stats,'chain');player.pitch=Math.atan((1.45*2.3-1.7)/8);enemies=[{...enemyStats('boss',5),x:0,z:-3,hp:1100,maxHp:1100,cool:0,flash:0,phase:0,attack:{kind:'bombard',name:'轨道轰炸',windup:1,remaining:1,target:{x:0,z:-11},origin:{x:0,z:-3},radius:3.1,color:'#ff5a68'} ,},{...enemyStats('grunt',1),x:2,z:-3,hp:60,maxHp:60,cool:999,flash:0,phase:0}];fire()");
+ assert.equal(run('enemies[1].hp'),54);
+});
+
+test('a distant blade core keeps the out-of-range state visible',()=>{
+ const {run,nodes}=gameRuntime();
+ run("selectedRole='blade';start();player.pitch=Math.atan((1.45*2.3-1.7)/25);enemies=[{...enemyStats('boss',5),x:0,z:14,hp:1100,maxHp:1100,cool:0,flash:0,phase:0,attack:{kind:'fan',name:'星环弹幕',windup:1,remaining:.7,target:{x:0,z:-11},origin:{x:0,z:14},radius:0,color:'#ff7dce'}}];renderAwareness()");
+ assert.equal(nodes['crosshair']['data-target'],'distant');
+ assert.match(nodes['target-meta'].textContent,/核心暴露/);
+ assert.match(nodes['target-meta'].textContent,/挥砍距离外/);
+});
+
+test('blade skill core prepass respects its 22 metre range',()=>{
+ const {run}=gameRuntime();
+ run("selectedRole='blade';start();player.pitch=Math.atan((1.45*2.3-1.7)/25);enemies=[{...enemyStats('boss',5),x:0,z:14,hp:1100,maxHp:1100,cool:0,flash:0,phase:0,attack:{kind:'fan',name:'星环弹幕',windup:1,remaining:.7,target:{x:0,z:-11},origin:{x:0,z:14},radius:0,color:'#ff7dce'}}];activeSkill()");
+ assert.equal(run('enemies[0].hp'),1100);
+ assert.ok(run('enemies[0].attack'));
+});

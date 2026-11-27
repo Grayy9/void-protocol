@@ -27,6 +27,10 @@ body.playing #world{cursor:none}
 .target-track{height:3px;background:#e5a37733;overflow:hidden}
 #target-health{display:block;height:100%;background:#ffbb8c;transform-origin:left center}
 #target-panel[data-state=reachable]{border-left-color:#93ffe6}
+#target-panel[data-state=weakpoint]{border-left-color:#fff09c;box-shadow:0 0 22px #ffcf6a44}
+#target-panel[data-state=weakpoint] #target-health{background:#fff09c}
+#crosshair[data-target=weakpoint]{filter:drop-shadow(0 0 7px #fff09c)}
+#crosshair[data-target=weakpoint]:before,#crosshair[data-target=weakpoint]:after,#crosshair[data-target=weakpoint] i,#crosshair[data-target=weakpoint] b{background:#fff09c}
 #target-panel[data-state=reachable] #target-health{background:#93ffe6}
 #crosshair[data-target=reachable]{filter:drop-shadow(0 0 4px #93ffe6)}
 #crosshair[data-target=reachable]:before,#crosshair[data-target=reachable]:after,#crosshair[data-target=reachable] i,#crosshair[data-target=reachable] b{background:#fff4c9}

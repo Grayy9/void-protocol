@@ -1,3 +1,4 @@
+import {WEAKPOINT} from './combat.js';
 // Procedural meshes share the existing world projection and depth sorting.
 const palettes={drone:{armor:'#34616f',edge:'#83bbc4',dark:'#182d3b',glow:'#78e8ff'},grunt:{armor:'#384b63',edge:'#71849d',dark:'#142332',glow:'#ff6399'},elite:{armor:'#784331',edge:'#bf8564',dark:'#302322',glow:'#ffb95c'},mini:{armor:'#655d40',edge:'#b0a174',dark:'#292c29',glow:'#ffdf75'},boss:{armor:'#49375d',edge:'#9983b6',dark:'#211c32',glow:'#e78bff'}};
 function mesh(transform,polygon,line,palette,detail=true){
@@ -48,6 +49,10 @@ export function drawEnemy(e,{polygon,line},time,viewer){
  if(type==='mini'||type==='boss'){
   // Twin dorsal cannon housings and a forked head crest.
   for(const side of [-1,1]){cube(side*.44,1.83,.23,.23,.35,.52);face([[side*.34,2.01,-.04],[side*.54,2.01,-.04],[side*.54,2.11,-.04],[side*.34,2.11,-.04]],p.glow,true);face([[side*.16,2.29,0],[side*.29,2.63,.1],[side*.28,2.29,-.13]],p.edge)}
+  const coreColor=e.attack?'#fff09c':p.glow;
+  face([[-.14,WEAKPOINT.low+.13,-.48],[0,WEAKPOINT.high,-.5],[.14,WEAKPOINT.low+.13,-.48],[0,WEAKPOINT.low,-.5]],coreColor,true);
+  edge([-.12,WEAKPOINT.low+.15,-.505],[0,WEAKPOINT.high,-.505],coreColor,e.attack?3:1);
+  edge([0,WEAKPOINT.high,-.505],[.12,WEAKPOINT.low+.15,-.505],coreColor,e.attack?3:1);
  }
  if(type==='boss'){
   const glow=e.hp<e.maxHp*.5?'#ff687f':p.glow;
