@@ -61,4 +61,5 @@ export function drawEnemy(e,{polygon,line},time,viewer){
  }
  // Charging emitter brightens without changing the actual attack timing.
  if(e.attack){const f=1-e.attack.remaining/e.attack.windup;edge([-.21,1.44,-.43],[.21,1.44,-.43],e.attack.color,1+f*3)}
+ if(e.huntMarked){const y=2.63+.3/scale,cy=y+.22;face([[-.19,cy,0],[0,cy+.2,0],[.19,cy,0],[0,cy-.2,0]],'#fff09c',true);edge([-.19,cy,0],[0,cy+.2,0],'#fff09c',2);edge([0,cy+.2,0],[.19,cy,0],'#fff09c',2)}
 }

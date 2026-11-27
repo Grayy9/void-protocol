@@ -70,3 +70,9 @@ body.playing #world{cursor:none}
 #rift-warning.safe{color:#b5ffe4;border-color:#8dffe6;background:#051c1be8;box-shadow:0 0 20px #5df2d644}
 @media(max-width:700px){#rift-warning{max-width:88vw;padding:8px 10px;font-size:12px}}
 @media(max-height:500px){#rift-warning{top:56%;font-size:11px}}
+@media(max-height:500px){body.playing:has(#objective[data-contract=active]) .hud-top>div:first-child{display:block;position:absolute;left:4.3%;top:72px;max-width:42vw}.hud-top>div:first-child h2{font-size:13px;margin:4px 0}.hud-top>div:first-child p{font-size:10px}}
+
+#objective{max-width:min(66vw,520px);line-height:1.45}
+#objective[data-contract=active]{color:#ffe39c;text-shadow:0 0 12px #ffc96555}
+#objective[data-contract=complete]{color:#a8ffe1;text-shadow:0 0 10px #61ffd855}
+#objective[data-contract=expired]{color:#d6bbff}
