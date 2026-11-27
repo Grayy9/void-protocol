@@ -6,3 +6,8 @@ export function drawSector(sector,{box,line,polygon},time){const index=sectors.i
  if(index===1){for(const x of [-10,0,10]){box(x,0,57,4,13,4,'#352f3c',sector.accent);box(x,4,54.9,1.2,6,.2,sector.accent);line([x,13,57],[x,18,57],sector.accent,3,true)}}
  if(index===2){for(let i=0;i<12;i++){const a=i*Math.PI/6,b=(i+1)*Math.PI/6;line([Math.sin(a)*10,8+Math.cos(a)*8,57],[Math.sin(b)*10,8+Math.cos(b)*8,57],sector.accent,4,true)}for(let i=0;i<7;i++)box((i%2?1:-1)*(27+i),3+Math.sin(time*.4+i),10+i*6,1.3,1.2,1.4,'#4b3d62')}
 }
+
+export function isRiftAlertWave(wave){return wave>=4&&wave%4===0}
+export function createRiftWarning(player){const windup=1.4;return{kind:'rift',target:{x:player.x,z:player.z},radius:2.8,windup,remaining:windup,playerDamage:24,enemyDamage:38,color:'#c79bff'}}
+export function advanceRiftWarnings(warnings,dt){const active=[],detonated=[];for(const warning of warnings){warning.remaining-=dt;if(warning.remaining<=0)detonated.push(warning);else active.push(warning)}return{active,detonated}}
+export function riftBlastTargets(warning,player,enemies){const inside=target=>Math.hypot(target.x-warning.target.x,target.z-warning.target.z)<=warning.radius;return{playerHit:inside(player),enemies:enemies.filter(enemy=>enemy.hp>0&&inside(enemy))}}

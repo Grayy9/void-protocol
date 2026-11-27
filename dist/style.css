@@ -62,3 +62,7 @@ body.playing #world{cursor:none}
 .look-control small{display:block;color:#a3b3bf;font-size:11px;line-height:1.5}
 .pause-look-control{margin:0 0 8px}
 @media(max-height:760px){body:has(#role-picker) .look-control{margin-bottom:10px;padding:8px 10px}}
+#rift-warning{position:absolute;left:50%;top:62%;transform:translateX(-50%);width:max-content;max-width:min(680px,86vw);padding:9px 14px;border:1px solid #d1a4ff;color:#ffe6aa;background:#180d29ee;box-shadow:0 0 24px #aa64ff65;font:600 13px/1.5 'Segoe UI','Microsoft YaHei',sans-serif;letter-spacing:1.2px;text-align:center}
+#rift-warning.safe{color:#b5ffe4;border-color:#8dffe6;background:#051c1be8;box-shadow:0 0 20px #5df2d644}
+@media(max-width:700px){#rift-warning{max-width:88vw;padding:8px 10px;font-size:12px}}
+@media(max-height:500px){#rift-warning{top:56%;font-size:11px}}
