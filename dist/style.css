@@ -76,3 +76,13 @@ body.playing #world{cursor:none}
 #objective[data-contract=active]{color:#ffe39c;text-shadow:0 0 12px #ffc96555}
 #objective[data-contract=complete]{color:#a8ffe1;text-shadow:0 0 10px #61ffd855}
 #objective[data-contract=expired]{color:#d6bbff}
+
+/* v1.3.2: kill-chain overdrive control */
+#overdrive-button{pointer-events:auto;min-height:34px;margin-left:12px;padding:6px 10px;border:1px solid #76daca66;background:#0b1f2be8;color:#a9c6ca;font:11px Consolas,'Microsoft YaHei',sans-serif;letter-spacing:.4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#overdrive-button[data-state=ready]{border-color:#ffd487;color:#ffe2a8;background:#372814dd;box-shadow:0 0 14px #ffcb6840;cursor:pointer}
+#overdrive-button[data-state=active]{border-color:#a4ffe1;color:#caffec;background:#12382fdd;box-shadow:0 0 14px #64ffcc40}
+#overdrive-button:disabled{opacity:.78;cursor:default}
+@media(max-width:700px){#overdrive-button{display:block;min-width:124px;min-height:38px;margin:7px 0 0;padding:7px 9px;font-size:11px}}
+@media(max-height:500px){#overdrive-button{min-height:30px;margin-top:4px;padding:4px 7px}}
+
+@media(max-width:700px){#skill-button{left:4.3%;bottom:185px;transform:none}#pauseButton{left:auto;right:4.3%;bottom:185px;transform:none}}
