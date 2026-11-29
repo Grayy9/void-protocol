@@ -86,3 +86,24 @@ body.playing #world{cursor:none}
 @media(max-height:500px){#overdrive-button{min-height:30px;margin-top:4px;padding:4px 7px}}
 
 @media(max-width:700px){#skill-button{left:4.3%;bottom:185px;transform:none}#pauseButton{left:auto;right:4.3%;bottom:185px;transform:none}}
+
+/* v1.3.3: an optional objective with one mouse/keyboard/touch action */
+#tactical-panel{position:absolute;right:calc(4.3% + 154px);top:265px;width:246px;padding:12px 14px;border:1px solid #8ecbff66;border-left:3px solid #8ecbff;background:#071722ed;color:#d8f4ff;box-shadow:0 8px 24px #02081166;pointer-events:none}
+.tactical-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#tactical-title{font-size:14px;line-height:1.5;letter-spacing:1px}
+#tactical-deadline{font:14px Consolas,monospace;color:#ffe2a8;font-variant-numeric:tabular-nums}
+#tactical-panel p{margin:6px 0;font-size:12px;line-height:1.5}
+#tactical-status{color:#d3e9f3}
+#tactical-reward{color:#a6c7d4}
+.tactical-track{height:3px;background:#8ecbff30;overflow:hidden;margin:8px 0}
+#tactical-progress{display:block;height:100%;background:#a4ffe1;transform:scaleX(0);transform-origin:left center}
+#tactical-button{pointer-events:auto;min-height:44px;width:100%;margin-top:6px;padding:8px;border:1px solid #8ecbff88;background:#123647;color:#ddf8ff;font-size:14px;touch-action:manipulation}
+#tactical-button:disabled{opacity:.65;cursor:default}
+#tactical-panel[data-state=charging]{border-color:#f0efab}
+#tactical-panel[data-state=charging] #tactical-status{color:#f6ffbd}
+#tactical-panel[data-state=complete]{border-color:#93ffe6}
+#tactical-panel[data-state=complete] #tactical-status{color:#b6ffe5}
+#tactical-panel[data-state=expired]{opacity:.65;border-color:#66828d}
+@media(max-width:700px){#tactical-panel{top:auto;bottom:340px;right:4.3%;width:160px;padding:9px 10px}#tactical-title{font-size:13px;letter-spacing:0}#tactical-panel p{font-size:12px;margin:5px 0}#tactical-button{font-size:13px}#hud:has(#tactical-panel:not([hidden])) #target-panel{left:4.3%;transform:none;width:172px}#hud:has(#tactical-panel:not([hidden])) #damage-source,#hud:has(#tactical-panel:not([hidden])) #combat-feedback,#hud:has(#tactical-panel:not([hidden])) #hook-preview{left:4.3%;transform:none;width:172px;max-width:44vw}#hud:has(#tactical-panel:not([hidden])) #rift-warning{top:66%}}
+@media(max-width:700px) and (min-height:501px){#skill-button,#pauseButton{bottom:280px;min-height:44px}#hud:has(#target-panel:not([hidden])) #buff-tiles,#hud:has(#boss-panel:not([hidden])) #buff-tiles{top:calc(50% - 32px);max-height:110px}}
+@media(max-height:500px){#tactical-panel{top:100px;bottom:auto;right:auto;left:23%;width:clamp(150px,21vw,180px);padding:8px 10px}#tactical-title{font-size:13px}#tactical-panel p{font-size:12px;line-height:1.4;margin:3px 0}#tactical-button{min-height:44px;margin-top:3px}.tactical-track{margin:5px 0}#hud:has(#tactical-panel:not([hidden])) #target-panel{top:110px;left:auto;right:4.3%;width:210px;transform:none}}
