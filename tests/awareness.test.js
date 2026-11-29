@@ -4,7 +4,7 @@ import {gameRuntime} from './game-runtime.js';
 
 function awarenessRuntime(){
  const runtime=gameRuntime();
- runtime.run("['target-panel','target-name','target-meta','crosshair','damage-direction','damage-source'].forEach(id=>$(id))");
+ runtime.run("capacitors=[];['target-panel','target-name','target-meta','crosshair','damage-direction','damage-source'].forEach(id=>$(id))");
  return runtime;
 }
 
@@ -32,7 +32,7 @@ test('target awareness selects an exposed boss above a foreground grunt',()=>{
 
 test('blade target card reports actual slash reach and ignores dead or distant enemies',()=>{
  const {run,nodes}=awarenessRuntime();
- run("selectedRole='blade';start();enemies=[{...enemyStats('elite',2),x:0,z:-4,hp:140,maxHp:140}];renderCombatInfo()");
+ run("selectedRole='blade';start();capacitors=[];enemies=[{...enemyStats('elite',2),x:0,z:-4,hp:140,maxHp:140}];renderCombatInfo()");
  assert.equal(nodes.crosshair['data-target'],'distant');
  run('enemies[0].z=-8;renderCombatInfo()');
  assert.equal(nodes.crosshair['data-target'],'reachable');
@@ -61,7 +61,7 @@ test('shield hits have a distinct bearing and dodge does not create a damage cue
  assert.equal(run('hp'),100);
  assert.equal(nodes['damage-direction']['data-kind'],'shield');
  assert.match(nodes['damage-source'].textContent,/后方.*星环弹幕/);
- run("start();stats.dodge=1;takeDamage(20,'三连点射',{x:-5,z:-11});renderCombatInfo()");
+ run("start();capacitors=[];stats.dodge=1;takeDamage(20,'三连点射',{x:-5,z:-11});renderCombatInfo()");
  assert.equal(nodes['damage-direction'].hidden,true);
  assert.equal(run('report.dodges'),1);
 });
@@ -80,7 +80,7 @@ test('area and dash hits preserve the attacker bearing rather than a ground targ
  const {run,nodes}=awarenessRuntime();
  run("enemies=[{...enemyStats('mini',3),x:-5,z:-11,hp:450,maxHp:450,cool:999,attack:{kind:'bombard',name:'轨道轰炸',remaining:.01,target:{x:0,z:-11},radius:3.1,color:'#ff5a68'}}];update(.02);renderCombatInfo()");
  assert.match(nodes['damage-source'].textContent,/左侧.*轨道轰炸/);
- run("start();enemies=[{...enemyStats('elite',2),x:1.2,z:-11,hp:140,maxHp:140,cool:999,dash:{dx:-1,dz:0,remaining:.5,hit:false}}];update(.01);renderCombatInfo()");
+ run("start();capacitors=[];enemies=[{...enemyStats('elite',2),x:1.2,z:-11,hp:140,maxHp:140,cool:999,dash:{dx:-1,dz:0,remaining:.5,hit:false}}];update(.01);renderCombatInfo()");
  assert.match(nodes['damage-source'].textContent,/右侧.*相位冲锋/);
 });
 
@@ -112,7 +112,7 @@ test('ordinary blur clears firing and movement and freezes active cooldowns',()=
 
 test('details focus loss after a death and redeployment offers a working resume button',()=>{
  const {run,nodes,events}=awarenessRuntime();
- run('takeDamage(200);start();openDetails()');
+ run('takeDamage(200);start();capacitors=[];openDetails()');
  events.blur();
  run('closeDetails()');
  assert.equal(nodes.resume.hidden,false);
@@ -124,7 +124,7 @@ test('details focus loss after a death and redeployment offers a working resume 
 
 test('HUD samples continuous healing and blade cooldowns without writing life every frame',()=>{
  const {run,nodes}=awarenessRuntime();
- run("selectedRole='blade';start();stats.regen=1;hp=50;hookCD=3;enemies.forEach(e=>e.cool=999)");
+ run("selectedRole='blade';start();capacitors=[];stats.regen=1;hp=50;hookCD=3;enemies.forEach(e=>e.cool=999)");
  let writes=0,value='';
  Object.defineProperty(nodes.health,'textContent',{get:()=>value,set:next=>{writes++;value=next}});
  for(let i=1;i<=60;i++)run(`frame(${i*1000/60})`);

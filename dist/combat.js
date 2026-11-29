@@ -14,7 +14,7 @@ export function sweepCircle(x, z, nx, nz, target, radius = .65) {
   const sideways = px * dz - pz * dx;
   if (Math.abs(sideways) > radius) return Infinity;
   const entry = px * dx + pz * dz - Math.sqrt(radius * radius - sideways * sideways);
-  return entry >= 0 && entry <= length ? entry : Infinity;
+  return entry >= 0 && entry <= length + 1e-9 ? Math.min(entry, length) : Infinity;
 }
 export function aimRay(x,y,width,height,focal,yaw,pitch){const cx=(x-.5)*width/focal,cy=(.5-y)*height/focal,cz=Math.cos(pitch)-cy*Math.sin(pitch),vy=cy*Math.cos(pitch)+Math.sin(pitch),length=Math.hypot(cx,cz);return{dx:(cx*Math.cos(yaw)+cz*Math.sin(yaw))/length,dz:(cz*Math.cos(yaw)-cx*Math.sin(yaw))/length,slope:vy/length}}
 export function weakpointHit(x,z,dx,dz,slope,e,eye=1.7){if(!e||e.hp<=0||!e.attack||e.attack.remaining<=0||!['mini','boss'].includes(e.type))return false;const scale=e.scale||1,dist=Math.hypot(e.x-x,e.z-z)||1,front=WEAKPOINT.front*scale,coreX=e.x+(x-e.x)/dist*front,coreZ=e.z+(z-e.z)/dist*front,t=(coreX-x)*dx+(coreZ-z)*dz,side=Math.abs((coreX-x)*dz-(coreZ-z)*dx),height=eye+slope*t,low=WEAKPOINT.low*scale,high=WEAKPOINT.high*scale;return t>0&&t<90&&side<WEAKPOINT.width*scale&&height>=low-.04*scale&&height<=high+.04*scale}
