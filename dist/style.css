@@ -107,3 +107,27 @@ body.playing #world{cursor:none}
 @media(max-width:700px){#tactical-panel{top:auto;bottom:340px;right:4.3%;width:160px;padding:9px 10px}#tactical-title{font-size:13px;letter-spacing:0}#tactical-panel p{font-size:12px;margin:5px 0}#tactical-button{font-size:13px}#hud:has(#tactical-panel:not([hidden])) #target-panel{left:4.3%;transform:none;width:172px}#hud:has(#tactical-panel:not([hidden])) #damage-source,#hud:has(#tactical-panel:not([hidden])) #combat-feedback,#hud:has(#tactical-panel:not([hidden])) #hook-preview{left:4.3%;transform:none;width:172px;max-width:44vw}#hud:has(#tactical-panel:not([hidden])) #rift-warning{top:66%}}
 @media(max-width:700px) and (min-height:501px){#skill-button,#pauseButton{bottom:280px;min-height:44px}#hud:has(#target-panel:not([hidden])) #buff-tiles,#hud:has(#boss-panel:not([hidden])) #buff-tiles{top:calc(50% - 32px);max-height:110px}}
 @media(max-height:500px){#tactical-panel{top:100px;bottom:auto;right:auto;left:23%;width:clamp(150px,21vw,180px);padding:8px 10px}#tactical-title{font-size:13px}#tactical-panel p{font-size:12px;line-height:1.4;margin:3px 0}#tactical-button{min-height:44px;margin-top:3px}.tactical-track{margin:5px 0}#hud:has(#tactical-panel:not([hidden])) #target-panel{top:110px;left:auto;right:4.3%;width:210px;transform:none}}
+
+/* v1.3.4: direction dodge, with a shared keyboard and touch action. */
+#skill-button,#dodge-button,#pauseButton{transition:background .2s}
+#dodge-button{position:absolute;left:calc(50% + 156px);bottom:88px;transform:translateX(-50%);pointer-events:auto;min-width:140px;min-height:44px;padding:10px 12px;border:1px solid #8ecbff88;background:#112d43e8;color:#d4f3ff;font-size:14px;touch-action:manipulation}
+#dodge-button[data-state=active]{border-color:#b2efff;background:#24566de8;color:#fff;box-shadow:0 0 18px #8edfff55}
+#dodge-button:disabled{cursor:default;opacity:.75}
+#dodge-button[data-state=cooldown],#dodge-button[data-state=hook]{border-color:#78929f77;color:#a5bbc9}
+#dodge-effect{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 57%,#8bcfff44 100%);box-shadow:inset 0 0 34px #83d4ff66;border:2px solid #b1ecff66}
+@media(max-width:700px) and (min-height:501px){#skill-button,#dodge-button,#pauseButton{bottom:280px;width:calc((91.4% - 16px)/3);min-width:0;height:44px;min-height:44px;padding:4px;font-size:12px;line-height:1.3;transition:background .2s}#dodge-button{left:50%}}
+@media(max-width:700px) and (min-height:501px){#notification,#hud:has(#target-panel:not([hidden])) #notification{top:8px;bottom:auto;left:4.3%;transform:none;width:calc(100% - 116px);max-width:none;max-height:44px;overflow:hidden;padding:3px;background:#061522ed;font-size:11px;line-height:1.3;letter-spacing:0}body.playing:has(#notification:not(:empty)) header .brand{visibility:hidden}}
+@media(max-height:500px){#dodge-button{left:50%;bottom:89px;min-width:130px;min-height:44px;padding:8px;font-size:12px}}
+@media(max-width:700px) and (min-height:501px) and (max-height:700px){
+ #skill-button,#dodge-button,#pauseButton{bottom:116px}
+ .hud-top{top:52px}.hud-top h2,.hud-top .tiny{display:none}.hud-top>div:first-child{max-width:55%}.hud-top p{margin:0;font-size:12px;line-height:1.5}.wave-box strong{font-size:28px}.wave-box{gap:1px}
+ #details-button{top:130px}#hud #target-panel,#hud:has(#tactical-panel:not([hidden])) #target-panel{left:4.3%;top:206px;transform:none;width:calc(50vw - 28px);padding:6px 8px}#target-name,#target-meta{font-size:12px;line-height:1.3}
+ #hud #tactical-panel{top:116px;bottom:auto;width:min(160px,calc(50vw - 28px));padding:8px}#tactical-panel p{line-height:1.3;margin:4px 0}
+ #hud #buff-tiles{top:166px;max-height:32px}
+ #notification,#hud:has(#target-panel:not([hidden])) #notification{top:8px;bottom:auto;left:4.3%;transform:none;width:calc(100% - 100px);max-width:none;max-height:44px;overflow:hidden;padding:3px;background:#061522ed;font-size:11px;line-height:1.3;letter-spacing:0}
+ body.playing:has(#notification:not(:empty)) header .brand{visibility:hidden}
+ .hud-bottom{bottom:8px}.hud-bottom .tiny{display:none}.hud-bottom strong{font-size:28px;line-height:1.1}.hud-bottom small{font-size:12px}.health-track{margin:4px 0}#kills,#buff-count,#reload-label{font-size:10px;letter-spacing:0}
+ #overdrive-button{min-height:30px;margin-top:4px;padding:4px 7px;font-size:11px}
+ .dpad{bottom:calc(168px + env(safe-area-inset-bottom));grid-template-columns:repeat(3,44px);gap:6px}.dpad button,.touch-actions button{width:44px;min-width:44px;height:44px;min-height:44px}.touch-actions{bottom:calc(168px + env(safe-area-inset-bottom));gap:6px}
+}
+@media(prefers-reduced-motion:reduce){#dodge-effect{box-shadow:none;background:none;border-color:#b1ecff55}}
