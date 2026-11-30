@@ -165,6 +165,13 @@ body.playing #world{cursor:none}
 #target-panel[data-state=capacitor] #target-meta{white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
 #crosshair[data-target=capacitor]{filter:drop-shadow(0 0 4px #8eeaff)}
 #hitmarker[data-kind=pulse]{color:#a8f4ff}
+/* Source, target and impact cues pair color with explicit target-card text. */
+#target-meta{white-space:pre-line;overflow-wrap:anywhere}
+#target-panel[data-state=protected],#target-panel[data-state=support]{border-left-color:#77cfff}
+#target-panel[data-state=protected] #target-health,#target-panel[data-state=support] #target-health{background:#77cfff}
+#crosshair[data-target=protected],#crosshair[data-target=support]{filter:drop-shadow(0 0 5px #77cfff)}
+#crosshair[data-target=protected]:before,#crosshair[data-target=protected]:after,#crosshair[data-target=protected] i,#crosshair[data-target=protected] b{background:#77cfff}
+#hitmarker[data-kind=refraction]{color:#77cfff;text-shadow:0 0 10px #368ee7}
 @media(min-width:701px) and (max-width:1100px) and (min-height:501px){#hud:has(#tactical-panel:not([hidden])) #target-panel{left:4.3%;transform:none;width:240px}}
 @media(max-width:700px) and (min-height:501px) and (max-height:700px){#hud:has(#tactical-panel:not([hidden])) #radar{top:300px;width:48px;height:48px}}
 

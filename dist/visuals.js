@@ -1,6 +1,6 @@
 import {WEAKPOINT} from './combat.js';
 // Procedural meshes share the existing world projection and depth sorting.
-const palettes={drone:{armor:'#34616f',edge:'#83bbc4',dark:'#182d3b',glow:'#78e8ff'},grunt:{armor:'#384b63',edge:'#71849d',dark:'#142332',glow:'#ff6399'},elite:{armor:'#784331',edge:'#bf8564',dark:'#302322',glow:'#ffb95c'},mini:{armor:'#655d40',edge:'#b0a174',dark:'#292c29',glow:'#ffdf75'},boss:{armor:'#49375d',edge:'#9983b6',dark:'#211c32',glow:'#e78bff'}};
+const palettes={weaver:{armor:'#244c68',edge:'#78bbd5',dark:'#102a3c',glow:'#77cfff'},drone:{armor:'#34616f',edge:'#83bbc4',dark:'#182d3b',glow:'#78e8ff'},grunt:{armor:'#384b63',edge:'#71849d',dark:'#142332',glow:'#ff6399'},elite:{armor:'#784331',edge:'#bf8564',dark:'#302322',glow:'#ffb95c'},mini:{armor:'#655d40',edge:'#b0a174',dark:'#292c29',glow:'#ffdf75'},boss:{armor:'#49375d',edge:'#9983b6',dark:'#211c32',glow:'#e78bff'}};
 function mesh(transform,polygon,line,palette,detail=true){
  const face=(points,color,glow=false)=>polygon(points.map(transform),color,glow);
  const edge=(a,b,color=palette.glow,width=1)=>line(transform(a),transform(b),color,width,true);
@@ -31,7 +31,7 @@ export function drawEnemy(e,{polygon,line},time,viewer){
  if(e.hp<=0)return;
  const type=e.type||'grunt',base=palettes[type],p=e.flash>0?{...base,armor:'#e7fff8',edge:'#ffffff'}:base,scale=e.scale||1;
  const angle=Math.atan2(e.x-viewer.x,e.z-viewer.z),c=Math.cos(angle),s=Math.sin(angle),bob=Math.sin(time*4+e.phase)*.035;
- const moving=!e.attack&&!e.dash&&Math.hypot(e.x-viewer.x,e.z-viewer.z)>3,step=moving?Math.sin(time*5+e.phase)*.12:0;
+ const moving=!e.attack&&!e.dash&&Math.hypot(e.x-viewer.x,e.z-viewer.z)>(type==='weaver'?9:3),step=moving?Math.sin(time*5+e.phase)*.12:0;
  const transform=([x,y,z])=>[e.x+(x*c+z*s)*scale,(y+bob)*scale,e.z+(-x*s+z*c)*scale];
  const m=mesh(transform,polygon,line,p,Math.hypot(e.x-viewer.x,e.z-viewer.z)/scale<28),{cube,armor,face,edge}=m;
  if(type==='drone'){const hover=Math.sin(time*3+e.phase)*.12;armor(0,1.4+hover,0,.8,.62,.7);face([[-.24,1.8+hover,-.37],[.24,1.8+hover,-.37],[.16,1.6+hover,-.37],[-.16,1.6+hover,-.37]],p.glow,true);for(const side of [-1,1]){face([[side*.28,1.65+hover,0],[side*.7,1.5+hover,.1],[side*.62,1.94+hover,.3]],p.edge);cube(side*.51,1.2+hover,.04,.24,.2,.46);edge([side*.52,1.2+hover,-.1],[side*.52,1+hover,-.1],p.glow,3)}return}
@@ -45,7 +45,18 @@ export function drawEnemy(e,{polygon,line},time,viewer){
  for(const side of [-1,1]){armor(side*.53,1.39,.03,.28,.4,.43);cube(side*.56,1.05,-.03,.19,.4,.23,p.dark);cube(side*.57,1.02,-.22,.22,.22,.37);edge([side*.49,1.59,-.2],[side*.63,1.59,-.2],p.glow,2)}
  // Visible weapon emitter; elites carry blade-like shoulder fins.
  cube(.56,1.13,-.51,.19,.15,.43,p.dark);face([[.49,1.16,-.735],[.63,1.16,-.735],[.63,1.24,-.735],[.49,1.24,-.735]],p.glow,true);
- if(type!=='grunt')for(const side of [-1,1]){face([[side*.38,1.72,.02],[side*.69,2.12,.1],[side*.65,1.37,-.12]],p.edge);edge([side*.38,1.72,.01],[side*.69,2.12,.1],p.glow,2)}
+ if(type!=='grunt'&&type!=='weaver')for(const side of [-1,1]){face([[side*.38,1.72,.02],[side*.69,2.12,.1],[side*.65,1.37,-.12]],p.edge);edge([side*.38,1.72,.01],[side*.69,2.12,.1],p.glow,2)}
+ if(type==='weaver'){
+  // A faceted crown and floating side prisms distinguish the support silhouette.
+  const crown=Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return[Math.cos(a)*.52,2.16+Math.sin(a)*.52,.16]});
+  for(let i=0;i<8;i++)edge(crown[i],crown[(i+1)%8],p.glow,2);
+  for(const side of [-1,1]){
+   const x=side*.7,y=1.72+Math.sin(time*2+e.phase)*.06;
+   face([[x,y+.3,0],[x+.13,y,.02],[x,y-.2,0],[x-.13,y,.02]],p.edge);
+   edge([x,y+.23,-.01],[x,y-.12,-.01],p.glow,3);
+   edge([side*.4,1.5,.1],[x,y,.1],p.glow,1);
+  }
+ }
  if(type==='mini'||type==='boss'){
   // Twin dorsal cannon housings and a forked head crest.
   for(const side of [-1,1]){cube(side*.44,1.83,.23,.23,.35,.52);face([[side*.34,2.01,-.04],[side*.54,2.01,-.04],[side*.54,2.11,-.04],[side*.34,2.11,-.04]],p.glow,true);face([[side*.16,2.29,0],[side*.29,2.63,.1],[side*.28,2.29,-.13]],p.edge)}

@@ -1,3 +1,4 @@
+import {refractionSource,REFRACTION} from './refraction.js';
 // The same authored cover used by combat, projected relative to the player's view.
 export function drawBattleRadar(ctx,{player,battlefield,enemies,capacitors,tacticalEvent,huntContract}){
  const accent=battlefield.sector.accent,c=Math.cos(player.yaw),s=Math.sin(player.yaw);
@@ -24,7 +25,12 @@ export function drawBattleRadar(ctx,{player,battlefield,enemies,capacitors,tacti
  for(const enemy of enemies){
   if(enemy.hp<=0)continue;
   const [x,y]=point(enemy.x,enemy.z);if(Math.hypot(x-75,y-75)>65)continue;
-  ctx.fillStyle='#ff669f';ctx.fillRect(x-2,y-2,4,4);
+  if(enemy.type==='weaver'){
+   diamond(x,y,4,REFRACTION.color);ctx.fillStyle=REFRACTION.color;ctx.fillRect(x-1,y-1,2,2);
+  }else{
+   ctx.fillStyle='#ff669f';ctx.fillRect(x-2,y-2,4,4);
+   if(refractionSource(enemy,enemies,battlefield.covers)){ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.strokeStyle=REFRACTION.color;ctx.stroke()}
+  }
   if(huntContract?.status==='active'&&huntContract.target===enemy)diamond(x,y,6,'#ffd879');
  }
  if(tacticalEvent&&(tacticalEvent.status==='available'||tacticalEvent.status==='charging')){

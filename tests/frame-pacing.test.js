@@ -58,10 +58,10 @@ test('rendered frames freeze combat while paused and discard hidden-tab elapsed 
 for(const [name,leave,enter] of [
  ['resume','pause()','resume()'],
  ['close details','openDetails()','closeDetails()'],
- ['choose an upgrade','showUpgrades()','$("buff-options").children[0].onclick()'],
+ ['choose an upgrade','buffRandom=()=>.15;showUpgrades()','$("buff-options").children[0].onclick()'],
  ['redeploy','pause(true)','start()']
 ])test(name+' counts only time after returning when no paused RAF runs',()=>{
- const {run}=quietRun();
+ const {run}=quietRun();run('buffRandom=()=>.15');
  run('frame(0);'+leave);
  run('performance.now=()=>8000;'+enter);
  run('capacitors=[];huntContract=null;tacticalEvent=null;enemies.forEach(e=>e.cool=999);skillCD=4;keys.KeyW=true;frame(8020)');
