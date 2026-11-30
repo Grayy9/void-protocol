@@ -226,3 +226,8 @@ body:has(.sector-control) .brief{display:none}
  .header-right{white-space:nowrap;font-size:7px;letter-spacing:0}
  .header-right .status-dot{display:none}
 }
+
+/* v1.4.2: adjustable shake and scrollable settings on short viewports. */
+.shake-control label{font-size:14px}.shake-control small{font-size:12px}
+.dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#66888d #0c1b28}
+@media(max-height:600px){.dialog{padding:20px}.dialog h2{font-size:28px;margin:12px 0}.dialog p{margin-bottom:12px}.dialog .look-control{margin-bottom:8px;padding:8px 10px}}
