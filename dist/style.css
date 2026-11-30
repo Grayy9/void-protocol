@@ -167,3 +167,62 @@ body.playing #world{cursor:none}
 #hitmarker[data-kind=pulse]{color:#a8f4ff}
 @media(min-width:701px) and (max-width:1100px) and (min-height:501px){#hud:has(#tactical-panel:not([hidden])) #target-panel{left:4.3%;transform:none;width:240px}}
 @media(max-width:700px) and (min-height:501px) and (max-height:700px){#hud:has(#tactical-panel:not([hidden])) #radar{top:300px;width:48px;height:48px}}
+
+/* Sector selection fits the deployment flow; the world behind it is the preview. */
+body:has(.sector-control) #menu{top:100px;bottom:88px;width:min(460px,44vw);overflow-y:auto;overflow-x:hidden;padding:0 12px 12px 0;scrollbar-width:thin;scrollbar-color:#66888d #0c1b28}
+body:has(.sector-control) h1{font-size:clamp(56px,6.4vw,90px);margin:12px 0;letter-spacing:-4px}
+body:has(.sector-control) .intro{margin:10px 0;font-size:13px}
+body:has(.sector-control) #role-picker button{font-size:13px;min-height:44px}
+body:has(.sector-control) #role-info{font-size:12px;line-height:1.5;margin:6px 0 12px}
+.sector-control{padding:12px 14px;background:#061622e8;border:1px solid #86c6ca55;margin:10px 0 12px;max-width:420px}
+.sector-control label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:14px;color:#e2f4f1}
+.sector-control label span{font-size:12px;color:#9dbcc5}
+#sector-select{appearance:none;width:100%;min-height:44px;border:1px solid #8cc8c266;background:#123142;color:#e5fff7;font:14px 'Segoe UI','Microsoft YaHei',sans-serif;padding:10px 38px 10px 12px;background-image:linear-gradient(45deg,transparent 50%,#a6e1d4 50%),linear-gradient(135deg,#a6e1d4 50%,transparent 50%);background-position:calc(100% - 18px) 19px,calc(100% - 13px) 19px;background-size:5px 5px;background-repeat:no-repeat}
+#sector-select:focus-visible{outline:2px solid #c3ffe9;outline-offset:3px}
+#sector-select option{background:#102331;color:#e5fff7}
+#sector-description{margin:9px 0 0;font-size:13px;line-height:1.6;color:#bdd2d6;min-height:42px}
+#sector-card{border-color:var(--sector-accent,#77ffe1)}
+#sector-preview-name{font-size:24px;color:var(--sector-accent,#77ffe1);line-height:1.2;overflow-wrap:anywhere}
+#sector-preview-detail{font-size:14px;line-height:1.6}
+#sector-preview-number{font:26px Consolas,monospace;color:#eefbf6}
+body:has(.sector-control) .look-control{margin:8px 0 12px;padding:9px 12px}
+body:has(.sector-control) #start{min-height:48px}
+body:has(.sector-control) .mission-meta{margin-top:14px}
+body:has(.sector-control) .brief{display:none}
+@media(max-width:700px){
+ body:has(.sector-control) #menu{left:6%;top:84px;bottom:18px;width:88%;padding-right:8px}
+ body:has(.sector-control) h1{font-size:58px;line-height:.9}
+ body:has(.sector-control) .subtitle{font-size:16px}
+ body:has(.sector-control) .intro{font-size:12px}
+ body:has(.sector-control) #role-picker{flex-wrap:nowrap;margin:10px 0 6px}
+ body:has(.sector-control) #role-picker button{font-size:12px;padding:9px;flex:1}
+ body:has(.sector-control) .sector-control{padding:10px 12px}
+ body:has(.sector-control) #help{display:none}
+ body:has(.sector-control) .mission-meta{display:none}
+}
+@media(max-height:700px){
+ body:has(.sector-control) #menu{top:72px;bottom:74px}
+ body:has(.sector-control) h1{font-size:54px}
+ body:has(.sector-control) .intro,body:has(.sector-control) .mission-meta{display:none}
+}
+@media(max-width:700px) and (max-height:700px){body:has(.sector-control) #menu{bottom:14px}}
+@media(max-height:500px) and (min-width:701px){
+ body:has(.sector-control) header{height:64px}
+ body:has(.sector-control) #menu{top:76px;bottom:18px;width:min(450px,58vw)}
+ body:has(.sector-control) h1{font-size:46px}
+ body:has(.sector-control) #sector-card{width:210px;bottom:40px}
+ body:has(.sector-control) #help{display:none}
+ body.playing:has(.sector-control) header{height:42px}
+}
+/* Keep resource status and build controls clear of the sector / hunt objective. */
+@media(min-width:701px) and (min-height:501px){
+ #loot-status{top:92px}
+ #details-button{top:242px}
+ #buff-tiles{top:286px;max-height:max(46px,calc(100vh - 500px))}
+}
+@media(max-width:360px){
+ .brand{gap:6px;font-size:11px;letter-spacing:1px;white-space:nowrap}
+ .brand-icon{font-size:24px;flex-shrink:0}
+ .header-right{white-space:nowrap;font-size:7px;letter-spacing:0}
+ .header-right .status-dot{display:none}
+}

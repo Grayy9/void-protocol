@@ -5,8 +5,8 @@ export const PULSE_RADIUS=6.5;
 export const PULSE_FUSE=.55;
 export const CHAIN_FUSE=.18;
 
-export function createCapacitors(wave,covers){
- return placements.filter(([x,z])=>!blocked(x,z,covers,.6)).map(([x,z],id)=>({id,type:'capacitor',name:'脉冲能量罐',x,z,scale:.7,hp:1,maxHp:1,status:'idle',remaining:0,fuse:PULSE_FUSE,radius:PULSE_RADIUS,damage:Math.min(280,120+8*wave)}));
+export function createCapacitors(wave,covers,positions=placements){
+ return positions.filter(([x,z])=>!blocked(x,z,covers,.6)).map(([x,z],id)=>({id,type:'capacitor',name:'脉冲能量罐',x,z,scale:.7,hp:1,maxHp:1,status:'idle',remaining:0,fuse:PULSE_FUSE,radius:PULSE_RADIUS,damage:Math.min(280,120+8*wave)}));
 }
 export function armCapacitor(tank,delay=PULSE_FUSE){
  if(!tank||tank.status!=='idle')return false;
