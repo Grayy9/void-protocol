@@ -267,3 +267,7 @@ body:has(.sector-control) .brief{display:none}
  #sector-event-status,.sector-event-track{display:none}
  #sector-event-compact{display:block;margin-top:2px}
 }
+
+/* Counter readiness reuses the dodge action and preserves the aiming point. */
+#dodge-button[data-counter=true]{border-color:#ffd48a;color:#ffe6b5;background:#352715e8;white-space:pre-line;line-height:1.25;padding-top:5px;padding-bottom:5px}
+#crosshair[data-counter=true]{outline:1px solid #ffd48a;outline-offset:6px;border-radius:50%;box-shadow:0 0 14px #ffd48a66}

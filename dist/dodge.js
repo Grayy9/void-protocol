@@ -2,8 +2,16 @@ import {blocked,rayBox} from './combat.js';
 
 const DODGE_DURATION=.18,DODGE_DISTANCE=3.6,DODGE_COOLDOWN=4;
 
-export function createDodge(){return{remaining:0,cooldown:0,dx:0,dz:0,evaded:false}}
+export function createDodge(){return{remaining:0,cooldown:0,dx:0,dz:0,evaded:false,counterUntil:0}}
 export function clearDodge(dodge){Object.assign(dodge,createDodge())}
+
+export function registerDodgeEvade(dodge,hitAt){
+ if(dodge.evaded)return false;
+ dodge.evaded=true;dodge.counterUntil=hitAt+3;
+ return true;
+}
+export function dodgeCounterRemaining(dodge,now){const remaining=dodge.counterUntil-now;return remaining>1e-8?remaining:0}
+export function consumeDodgeCounter(dodge,now){const scale=dodgeCounterRemaining(dodge,now)>0?1.5:1;dodge.counterUntil=0;return scale}
 
 export function beginDodge(dodge,player,forward=0,strafe=0){
  if(dodge.remaining>0||dodge.cooldown>1e-8)return false;
