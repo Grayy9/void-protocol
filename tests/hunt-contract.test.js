@@ -72,7 +72,7 @@ test('blade bounty rewards preserve role-specific coolant effects',()=>{
 
 test('an expired target can still be defeated without receiving a late reward',()=>{
   const {run}=gameRuntime();
-  run("selectedRole='rifle';start();wave=1;spawnWave();lootRandom=()=>0;update(24)");
+  run("selectedRole='rifle';start();wave=1;spawnWave();sectorEvent=null;enemies.forEach(e=>e.cool=99999);lootRandom=()=>0;update(24)");
   assert.equal(run('huntContract.status'),'expired');
   run('enemies=[huntContract.target];huntContract.target.hp=1;strikeEnemy(huntContract.target,10)');
   assert.equal(run('huntContract.status'),'expired');
