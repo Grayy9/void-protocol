@@ -20,4 +20,16 @@ jobs:
         run: |
           set -euo pipefail
           for file in dist/*.js; do node --check "$file"; done
-      - run: git diff --check
+      - name: Check committed whitespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if [[ "$base" =~ ^0+$ ]]; then
+            base="$(git rev-list --max-parents=0 HEAD)"
+          fi
+          git diff --check "$base" "$GITHUB_SHA"

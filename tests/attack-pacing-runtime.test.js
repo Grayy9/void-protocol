@@ -25,3 +25,12 @@ test('a boss can begin its signature warning while regular warnings occupy both 
  assert.equal(run('enemies.filter(e=>e.attack).length'),3);
  assert.equal(run('enemies[3].attack.kind'),'ring');
 });
+
+test('regular warning slots rotate through the eligible enemies instead of favoring list order',()=>{
+ const {run}=prepareThreeGrunts();
+ run('update(.01)');
+ run('enemies.forEach(e=>{e.attack=null;e.cool=0});update(.01)');
+ assert.equal(run('Boolean(enemies[0].attack)'),false);
+ assert.equal(run('Boolean(enemies[1].attack)'),true);
+ assert.equal(run('Boolean(enemies[2].attack)'),true);
+});
