@@ -302,7 +302,20 @@ function showUpgrades(){clearAwareness();edgeLook=null;state='upgrade';renderDod
 $('reroll-buffs').onclick=rerollUpgrades;
 
 let edgeLook=null,touchPos=null;
-function clearCombatInput(){keys={};shooting=false;aiming=false;edgeLook=null;touchPos=null}
+const touchHolds=new Map();
+function clearCombatInput(){
+ keys={};shooting=false;aiming=false;edgeLook=null;touchPos=null;
+ const held=[...touchHolds];touchHolds.clear();
+ for(const [button,id] of held)if(button.hasPointerCapture?.(id))button.releasePointerCapture(id);
+}
+function bindTouchHold(button,press,release){
+ button.onpointerdown=e=>{
+  if(state!=='playing'||touchHolds.has(button))return;
+  e.preventDefault();touchHolds.set(button,e.pointerId);button.setPointerCapture(e.pointerId);press();
+ };
+ const end=e=>{if(touchHolds.get(button)!==e.pointerId)return;touchHolds.delete(button);release()};
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=end;
+}
 function lock(){edgeLook=null;if(matchMedia('(pointer:coarse)').matches)return;try{const result=canvas.requestPointerLock?.();result?.catch(()=>notify('鼠标移动直接转向 · 画面边缘可持续转向',4))}catch{notify('鼠标移动直接转向',3)}}
 function start(){clearReload();clearDodge(dodgeState);dodgeWindow=null;clearOverdrive(overdriveState);clearAwareness();infoClock=0;radarClock=0;attackFx=[];buffSeed=(Math.random()*4294967296)>>>0;skillCD=0;bladeSwing=null;comboStage=-1;comboGap=99;report=newReport();feedback=[];hookInfo=null;$('details').hidden=true;$('run-report').hidden=true;role=selectedRole;$('control-help').textContent=roles[role].hint+' · 空格 闪避 · E 连杀超载 · F 战术终端 · Tab 强化详情';slashTime=0;hookCD=0;grapple=null;shield=0;shieldTime=0;attackCursor=0;$('touchReload').textContent=role==='blade'?'挂钩':'换弹';$('touchFire').textContent=role==='blade'?'挥砍':'开火';huntContract=null;tacticalEvent=null;state='playing';last=performance.now();stats=freshStats();aim={x:.5,y:.5};$('upgrade').hidden=true;hp=100;ammo=30;reserve=120;kills=0;wave=0;gameTime=0;reloading=0;shotCD=0;waveTimer=0;hitFlash=0;bolts=[];sparks=[];beams=[];loot=[];clearCombatInput();recoil=0;shake=0;hitMark=0;player={x:0,z:-11,yaw:0,pitch:0};$('menu').hidden=true;$('sector-card').hidden=true;$('help').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;$('touch').hidden=!matchMedia('(pointer:coarse)').matches;document.body.classList.add('playing');$('connection').textContent='作战中';renderOverdriveHud();spawnWave();lock();tone(180,.4,'sine',.05,600)}
 function pause(dead=false){edgeLook=null;if(state!=='playing')return;$('run-report').hidden=!dead;if(dead){renderReport();clearOverdrive(overdriveState);clearDodge(dodgeState)}state=dead?'dead':'paused';renderDodgeHud();renderOverdriveHud();clearCombatInput();document.exitPointerLock?.();$('overlay').hidden=false;$('overlay-title').textContent=dead?'信号丢失':'作战暂停';$('overlay-info').textContent=dead?`坚持 ${Math.floor(gameTime)} 秒 · 击杀 ${kills} · 抵达第 ${wave} 波`:'作战暂停。相位闪避规避命中后，3 秒内下一次主攻击伤害 +50%；Q 不消耗反击。';$('resume').hidden=dead;$('touch').hidden=true}
@@ -394,7 +407,9 @@ canvas.addEventListener('touchmove',e=>{
 },{passive:false});
 function releaseLookTouch(e){if(touchPos&&[...e.changedTouches].some(t=>t.identifier===touchPos.id))touchPos=null}
 canvas.addEventListener('touchend',releaseLookTouch);canvas.addEventListener('touchcancel',releaseLookTouch);
-document.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[b.dataset.key]=true};b.onpointerup=b.onpointercancel=()=>keys[b.dataset.key]=false});$('reload-action').onclick=doReload;$('touchReload').onclick=()=>role==='blade'?launchHook():doReload();$('touchFire').onpointerdown=e=>{e.preventDefault();e.target.setPointerCapture(e.pointerId);shooting=true;fire()};$('touchFire').onpointerup=$('touchFire').onpointercancel=()=>shooting=false;
+document.querySelectorAll('[data-key]').forEach(b=>bindTouchHold(b,()=>keys[b.dataset.key]=true,()=>keys[b.dataset.key]=false));
+$('reload-action').onclick=doReload;$('touchReload').onclick=()=>role==='blade'?launchHook():doReload();
+bindTouchHold($('touchFire'),()=>{shooting=true;fire()},()=>shooting=false);
 // Stop at combat event boundaries so releases, contacts, timers and pulses agree
 // even when a frame contains several of them. New projectiles start at release time.
 function lookStep(dt){

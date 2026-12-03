@@ -11,10 +11,10 @@ test('touch sprint follows pointer hold and clears on release or cancellation',(
  assert.equal(prevented,true);
  assert.equal(sprint.capturedPointer,7);
  assert.equal(run('keys.ShiftLeft'),true);
- sprint.onpointerup();
+ sprint.onpointerup({pointerId:7});
  assert.equal(run('keys.ShiftLeft'),false);
  sprint.onpointerdown({preventDefault(){},pointerId:8});
  assert.equal(run('keys.ShiftLeft'),true);
- sprint.onpointercancel();
+ sprint.onpointercancel({pointerId:8});
  assert.equal(run('keys.ShiftLeft'),false);
 });
