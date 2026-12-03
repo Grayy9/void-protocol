@@ -12,7 +12,7 @@ import {slashHits,hookTarget,hookStep} from './blade.js';
 import {planAttack,releaseAttack,advanceCharge,attackOrder} from './attacks.js';
 import {renderBuffHud,roman} from './buff-hud.js';
 import {freshStats,applyBuff,offerBuffs,buffPreview,skillProfile,waveTypes,enemyStats,buffs,buffDescription} from './progression.js';
-import {blocked,rayBox,hasSight,targetOnRay,reload,aimRay,weakpointHit,sweepCircle,sweepMovingCircle,LASER_RANGE} from './combat.js';
+import {blocked,rayBox,hasSight,targetOnRay,reload,aimRay,weakpointHit,sweepMovingCircle,LASER_RANGE} from './combat.js';
 import {lootTypes,chooseLoot,lootEffect} from './loot.js';
 import {createHuntContract,advanceHuntContract,completeHuntContract} from './hunt.js';
 import {createOverdrive,registerOverdriveKill,advanceOverdrive,activateOverdrive,clearOverdrive,overdriveIntervalScale} from './overdrive.js';
@@ -391,25 +391,41 @@ function lookStep(dt){
  }
  return next;
 }
+function chargeStep(enemy,playerTo,dt,playerFrom=playerTo){
+ const pull=pullFromSectorEvent(sectorEvent,enemy,dt,covers);
+ return advanceCharge(enemy,playerTo,dt,covers,playerFrom,{x:pull.x-enemy.x,z:pull.z-enemy.z});
+}
 function nextCombatStep(dt){
  let step=dt;
  const boundary=seconds=>{if(Number.isFinite(seconds))step=Math.min(step,Math.max(1e-8,seconds))};
+ const previewMovement=()=>{
+  let motion=playerMovement(lookStep(step),keys,stats.speed,sectorEvent,covers,dodgeState,grapple,step);
+  if(motion.wasDodging&&motion.phaseTime<step){boundary(motion.phaseTime);motion=playerMovement(lookStep(step),keys,stats.speed,sectorEvent,covers,dodgeState,grapple,step)}
+  return motion;
+ };
  if(shooting&&shotCD>0)boundary(shotCD);
  if(shooting&&reloading>0)boundary(reloading);
  if(dodgeState.remaining>0)boundary(dodgeState.remaining);
+ // Attraction curves both paths; resolve its short active phase more finely.
+ if(sectorEvent?.kind==='pull'&&sectorEvent.phase==='active')boundary(1/240);
  for(const tank of capacitors)if(tank.status==='arming')boundary(tank.remaining);if(sectorEvent)boundary(sectorEvent.remaining);
  for(const warning of riftWarnings)boundary(warning.remaining);
  for(const e of enemies){
   if(e.hp<=0)continue;
   if(e.attack)boundary(e.attack.remaining);
-  if(e.dash){boundary(e.dash.remaining);if(!e.dash.hit)boundary(sweepCircle(e.x,e.z,e.x+e.dash.dx*18*step,e.z+e.dash.dz*18*step,player,1.4)/18)}
+  if(e.dash){
+   boundary(e.dash.remaining);
+   if(!e.dash.hit){
+    const motion=previewMovement(),charge=chargeStep(e,motion.player,step,player);
+    if(charge.hit)boundary(charge.contactTime);
+   }
+  }
  }
  for(const b of bolts){
   if(b.life<=0)continue;
   if(b.delay>0){boundary(b.delay);continue}
   boundary(b.life);
-  let motion=playerMovement(lookStep(step),keys,stats.speed,sectorEvent,covers,dodgeState,grapple,step);
-  if(motion.wasDodging&&motion.phaseTime<step){boundary(motion.phaseTime);motion=playerMovement(lookStep(step),keys,stats.speed,sectorEvent,covers,dodgeState,grapple,step)}
+  const motion=previewMovement();
   const velocity=b.homing&&b.life>4?steerRocket(b,motion.player,step):b,speed=Math.hypot(velocity.vx,velocity.vz);
   boundary(sweepMovingCircle(b.x,b.z,b.x+velocity.vx*step,b.z+velocity.vz*step,player,motion.player)*step);
   if(speed>0){
@@ -430,7 +446,7 @@ function update(dt){
  }while(remaining>1e-9&&state==='playing');
 }
 function updateStep(dt){if(state!=='playing'&&state!=='menu')return;time+=dt;recoil=Math.max(0,recoil-dt*7);hitFlash=Math.max(0,hitFlash-dt*2);hitMark=Math.max(0,hitMark-dt);shake=Math.max(0,shake-dt*10);if(state!=='playing')return;const playerFrom={...player};Object.assign(player,lookStep(dt));advanceOverdrive(overdriveState,dt);gameTime+=dt;advanceHuntTimer(dt);if(damageCue)damageCue.life=Math.max(0,damageCue.life-dt);for(const f of attackFx)f.life-=dt;attackFx=attackFx.filter(f=>f.life>0);skillCD=Math.max(0,skillCD-dt);comboGap+=dt;if(role==='blade')renderWeaponGuidance();if(bladeSwing)bladeSwing.elapsed+=dt;for(const f of feedback)f.life-=dt;feedback=feedback.filter(f=>f.life>0);report.peakBolts=Math.max(report.peakBolts,bolts.filter(b=>b.life>0).length);if(stats.regen>0)hp=Math.min(stats.maxHp,hp+stats.regen*dt);if(shieldTime>0){shieldTime-=dt;if(shieldTime<=0){shield=0;sync()}}if(role==='blade'){hookCD=Math.max(0,hookCD-dt);if(slashTime>0){slashTime=Math.max(0,slashTime-dt);parry()}}shotCD=Math.max(0,shotCD-dt);if(noteTime>0){noteTime-=dt;if(noteTime<=0)$('notification').textContent=''}if(reloading>0){reloading=Math.max(0,reloading-dt);if(reloading===0)finishReload();else renderWeaponGuidance()}const motion=playerMovement(player,keys,stats.speed,sectorEvent,covers,dodgeState,grapple,dt);Object.assign(player,motion.player);Object.assign(dodgeState,motion.dodge);grapple=motion.grapple;dodgeWindow=motion.wasDodging?{from:gameTime-dt,until:gameTime-dt+motion.phaseTime}:null;walk+=motion.walk;renderDodgeEffect();collectLoot(dt);updateTactical(dt);if(riftWarnings.length){const step=advanceRiftWarnings(riftWarnings,dt);riftWarnings=step.active;const warning=riftWarnings[0];if(warning){const inside=Math.hypot(player.x-warning.target.x,player.z-warning.target.z)<=warning.radius;setRiftWarning(inside?'裂隙警报 · 立即离开紫色落点':'已离开裂隙落点 · 爆炸即将发生')}else setRiftWarning('');for(const warning of step.detonated){const targets=riftBlastTargets(warning,player,enemies);impacts.push({x:warning.target.x,z:warning.target.z,radius:warning.radius,life:.45,color:warning.color});for(const e of targets.enemies)strikeEnemy(e,warning.enemyDamage,true,false);if(targets.playerHit)takeDamage(warning.playerDamage,'裂隙爆炸',warning.target,gameTime+warning.remaining)}}else if(isRiftAlertWave(wave)){riftTimer-=dt;if(riftTimer<=0){riftWarnings=[createRiftWarning(player)];riftTimer=10;setRiftWarning('裂隙警报 · 立即离开紫色落点');tone(330,.18,'triangle',.025,880)}}if(state!=='playing')return;
-const releasedBolts=[];let activeWarnings=countActiveThreatWarnings(enemies,sectorEvent,riftWarnings,dt);for(const e of enemies){e.flash=Math.max(0,e.flash-dt);if(e.hp<=0)continue;let dx=player.x-e.x,dz=player.z-e.z,dist=Math.hypot(dx,dz);if((dist>(e.type==='weaver'?9:3)||!hasSight(e,player,covers))&&!e.attack&&!e.dash){const v=(e.speed+wave*.04)*sectorEventMoveScale(sectorEvent,e,covers)*dt,target=chase(e,player),tx=target.x-e.x,tz=target.z-e.z,d=Math.hypot(tx,tz)||1,step=Math.min(v,d),strafe=e.type==='drone'&&!e.route?Math.sin(time*1.7+e.phase)*.7:0,nx=e.x+(tx/d+tz/d*strafe)*step,nz=e.z+(tz/d-tx/d*strafe)*step;if(!blocked(nx,nz,covers,.65)){e.x=nx;e.z=nz}}if(sectorEvent?.kind==='pull'&&sectorEvent.phase==='active'){const pull=pullFromSectorEvent(sectorEvent,e,dt,covers);e.x=pull.x;e.z=pull.z;dx=player.x-e.x;dz=player.z-e.z;dist=Math.hypot(dx,dz)}if(e.dash){const dash=e.dash,step=advanceCharge(e,player,dt,covers);if(step.hit){takeDamage(e.damage*1.5,'相位冲锋',{x:e.x+dash.dx*step.contactTime*18,z:e.z+dash.dz*step.contactTime*18},gameTime-dt+step.contactTime);dash.hit=true}e.x=step.x;e.z=step.z;dash.remaining=Math.max(0,dash.remaining-dt);if(step.done)e.dash=null;if(state!=='playing')break;continue}
+const releasedBolts=[];let activeWarnings=countActiveThreatWarnings(enemies,sectorEvent,riftWarnings,dt);for(const e of enemies){e.flash=Math.max(0,e.flash-dt);if(e.hp<=0)continue;let dx=player.x-e.x,dz=player.z-e.z,dist=Math.hypot(dx,dz);if((dist>(e.type==='weaver'?9:3)||!hasSight(e,player,covers))&&!e.attack&&!e.dash){const v=(e.speed+wave*.04)*sectorEventMoveScale(sectorEvent,e,covers)*dt,target=chase(e,player),tx=target.x-e.x,tz=target.z-e.z,d=Math.hypot(tx,tz)||1,step=Math.min(v,d),strafe=e.type==='drone'&&!e.route?Math.sin(time*1.7+e.phase)*.7:0,nx=e.x+(tx/d+tz/d*strafe)*step,nz=e.z+(tz/d-tx/d*strafe)*step;if(!blocked(nx,nz,covers,.65)){e.x=nx;e.z=nz}}if(!e.dash&&sectorEvent?.kind==='pull'&&sectorEvent.phase==='active'){const pull=pullFromSectorEvent(sectorEvent,e,dt,covers);e.x=pull.x;e.z=pull.z;dx=player.x-e.x;dz=player.z-e.z;dist=Math.hypot(dx,dz)}if(e.dash){const dash=e.dash,step=chargeStep(e,player,dt,playerFrom);if(step.hit){takeDamage(e.damage*1.5,'相位冲锋',step.contact,gameTime-dt+step.contactTime);dash.hit=true}e.x=step.x;e.z=step.z;dash.remaining=Math.max(0,dash.remaining-dt);if(step.done)e.dash=null;if(state!=='playing')break;continue}
 if(e.attack){const attack=e.attack;attack.remaining-=dt;if(attack.remaining<=1e-9){releasedBolts.push(...releaseAttack(e,attack));if(attack.kind==='dash'){const d=Math.hypot(attack.target.x-e.x,attack.target.z-e.z)||1;e.dash={dx:(attack.target.x-e.x)/d,dz:(attack.target.z-e.z)/d,remaining:Math.min(.85,d/18+.1),hit:false}}if(attack.kind==='bombard'||attack.kind==='melee'){impacts.push({...attack.target,radius:attack.radius,life:.45,color:attack.color});if(Math.hypot(player.x-attack.target.x,player.z-attack.target.z)<attack.radius&&(attack.kind!=='melee'||hasSight(attack.target,player,covers)))takeDamage(e.damage*1.35,attack.name,e,gameTime+attack.remaining)}e.attack=null;activeWarnings--;const rage=e.type==='boss'&&e.hp<e.maxHp*.5;e.cool=Math.max(1,e.delay)*(rage?.65:1);tone(130,.12,'triangle',.012,50)}}else{e.cool-=dt}if(state!=='playing')break}
 if(state==='playing'){
  const order=attackOrder(enemies,attackCursor);attackCursor=(attackCursor+1)%Math.max(1,enemies.length);
