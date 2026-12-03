@@ -20,7 +20,7 @@ test('blade coolant and shield resources use blade-specific effects',()=>{
   run("selectedRole='blade';start();hookCD=2;shield=0;shieldTime=0;enemies.forEach(e=>e.cool=999);loot=[{kind:'coolant',x:0,z:-10,phase:0,life:10},{kind:'shield',x:0,z:-10,phase:1,life:10}];update(.1)");
   assert.ok(Math.abs(run('hookCD')-.4)<.00001);
   assert.equal(run('shield'),24);
-  assert.equal(run('shieldTime'),5);
+  assert.ok(Math.abs(run('shieldTime')-4.9)<1e-7,'shield lifetime starts at the actual early pickup');
   assert.equal(run('loot.length'),0);
 });
 
