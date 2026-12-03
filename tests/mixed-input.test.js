@@ -1,0 +1,74 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {gameRuntime} from './game-runtime.js';
+
+const pointer=(pointerId,target)=>({pointerId,target,preventDefault(){}});
+const down=(events,code)=>events.keydown({code,repeat:false,preventDefault(){}});
+function setup(){
+ const game=gameRuntime();game.run('enemies=[];capacitors=[];tacticalEvent=null');
+ return {...game,forward:game.keyButtons.find(b=>b.dataset.key==='KeyW')};
+}
+
+test('releasing a keyboard key preserves a held touch direction',()=>{
+ const {run,events,forward}=setup();
+ forward.onpointerdown(pointer(1,forward));down(events,'KeyW');events.keyup({code:'KeyW'});
+ run('advanceFrame(.1)');assert.ok(Math.abs(run('player.z')+10.5)<1e-9);
+ forward.onpointerup(pointer(1,forward));run('advanceFrame(.1)');
+ assert.ok(Math.abs(run('player.z')+10.5)<1e-9);
+});
+
+test('releasing canceling or losing touch preserves a held keyboard direction',()=>{
+ for(const release of ['onpointerup','onpointercancel','onlostpointercapture']){
+  const {run,events,forward}=setup();down(events,'KeyW');
+  forward.onpointerdown(pointer(1,forward));forward[release](pointer(1,forward));
+  run('advanceFrame(.1)');assert.ok(Math.abs(run('player.z')+10.5)<1e-9,release);
+  events.keyup({code:'KeyW'});run('advanceFrame(.1)');
+  assert.ok(Math.abs(run('player.z')+10.5)<1e-9,release+' final release');
+ }
+});
+
+test('touch sprint survives keyboard Shift release and ends with its own finger',()=>{
+ const {run,events,keyButtons}=setup(),sprint=keyButtons.find(b=>b.dataset.key==='ShiftLeft');
+ down(events,'KeyW');sprint.onpointerdown(pointer(1,sprint));down(events,'ShiftLeft');events.keyup({code:'ShiftLeft'});
+ run('advanceFrame(.1)');assert.ok(Math.abs(run('player.z')+10.2)<1e-9);
+ sprint.onpointerup(pointer(1,sprint));run('advanceFrame(.1)');
+ assert.ok(Math.abs(run('player.z')+9.7)<1e-9);
+});
+
+test('touch attacks survive mouse release or leaving the canvas',()=>{
+ for(const release of ['mouseup','canvas:mouseleave']){
+  const {run,events,nodes}=setup(),b=nodes.touchFire;b.onpointerdown(pointer(1,b));
+  events[release]({button:0});run('advanceFrame(.2)');assert.equal(run('ammo'),28,release);
+  b.onpointerup(pointer(1,b));run('advanceFrame(.2)');assert.equal(run('ammo'),28,release+' final release');
+ }
+});
+
+test('mouse attack survives touch release cancellation or capture loss',()=>{
+ for(const release of ['onpointerup','onpointercancel','onlostpointercapture']){
+  const {run,events,nodes}=setup(),b=nodes.touchFire;
+  events['canvas:mousedown']({button:0});b.onpointerdown(pointer(1,b));b[release](pointer(1,b));
+  run('advanceFrame(.2)');assert.equal(run('ammo'),28,release);
+  events.mouseup({button:0});run('advanceFrame(.2)');assert.equal(run('ammo'),28,release+' final release');
+ }
+});
+
+test('interruptions clear all keyboard mouse and touch sources before resuming',()=>{
+ for(const transition of ['pause();resume()','openDetails();closeDetails()','showUpgrades();$("buff-options").children[0].onclick()','start()','pause(true);start()','$("home").onclick();start()']){
+  const {run,events,nodes,forward}=setup(),b=nodes.touchFire;
+  down(events,'KeyW');forward.onpointerdown(pointer(1,forward));
+  events['canvas:mousedown']({button:0});b.onpointerdown(pointer(2,b));run(transition);
+  run('enemies=[];capacitors=[];tacticalEvent=null');
+  const z=run('player.z'),ammo=run('ammo');run('advanceFrame(.2)');
+  assert.equal(run('player.z'),z,transition);assert.equal(run('ammo'),ammo,transition);
+  forward.onpointerdown(pointer(3,forward));b.onpointerdown(pointer(4,b));
+  events.keyup({code:'KeyW'});events.mouseup({button:0});run('advanceFrame(.2)');
+  assert.ok(run('player.z')>z,transition+' new touch movement');
+  assert.ok(run('ammo')<ammo,transition+' new touch attack');
+ }
+});
+
+test('native form keyup cannot cancel a held touch key',()=>{
+ const {run,events,forward}=setup();forward.onpointerdown(pointer(1,forward));
+ events.keyup({code:'KeyW',target:{matches:()=>true}});run('advanceFrame(.1)');
+ assert.ok(Math.abs(run('player.z')+10.5)<1e-9);
+});

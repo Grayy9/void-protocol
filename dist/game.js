@@ -303,8 +303,12 @@ $('reroll-buffs').onclick=rerollUpgrades;
 
 let edgeLook=null,touchPos=null;
 const touchHolds=new Map();
+const keyboardHolds=new Set();
+let mouseShooting=false;
+function syncMovementKey(code){keys[code]=keyboardHolds.has(code)||[...touchHolds.keys()].some(button=>button.dataset.key===code)}
+function syncShooting(){shooting=mouseShooting||touchHolds.has($('touchFire'))}
 function clearCombatInput(){
- keys={};shooting=false;aiming=false;edgeLook=null;touchPos=null;
+ keys={};keyboardHolds.clear();mouseShooting=false;shooting=false;aiming=false;edgeLook=null;touchPos=null;
  const held=[...touchHolds];touchHolds.clear();
  for(const [button,id] of held)if(button.hasPointerCapture?.(id))button.releasePointerCapture(id);
 }
@@ -391,9 +395,9 @@ $('start').onclick=start;$('restart').onclick=start;$('resume').onclick=resume;$
 addEventListener('keydown',e=>{
 if(e.code==='Tab'&&(state==='menu'||state==='paused'))return;
 if(e.code!=='Escape'&&(e.target?.matches?.('input,select,textarea')||(e.target?.matches?.('button')&&['Space','Enter'].includes(e.code))))return;
-if(['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Tab'){e.preventDefault();if(e.repeat)return;if(state==='details')closeDetails();else openDetails();return}if(e.code==='Escape'){if(e.repeat)return;if(state==='details'){closeDetails();return}if(state==='playing')pause();else resume();return}if(state==='upgrade'&&['Digit1','Digit2','Digit3'].includes(e.code)){$('buff-options').children[Number(e.code.slice(-1))-1]?.click();return}if(e.code==='Space'&&!e.repeat)activateDodge();if(e.code==='KeyQ'&&!e.repeat)activeSkill();if(e.code==='KeyE'&&!e.repeat)activateOverdriveAction();if(e.code==='KeyF'&&!e.repeat)interactTactical();if(e.code==='KeyR'&&!e.repeat)doReload();if(state==='playing')keys[e.code]=true});addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',suspendRun);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendRun()});document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='playing'&&!matchMedia('(pointer:coarse)').matches)pause()});
-canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('mousedown',e=>{if(state!=='playing')return;if(!document.pointerLockElement&&e.button===0)lock();if(e.button===0){shooting=true;fire()}if(e.button===2){if(role==='blade')launchHook();else aiming=true}});addEventListener('mouseup',e=>{if(e.button===0)shooting=false;if(e.button===2)aiming=false});addEventListener('mousemove',e=>{if(state!=='playing')return;if(!document.pointerLockElement&&e.target&&e.target!==canvas){edgeLook=null;return}if(!document.pointerLockElement&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY))edgeLook={x:e.clientX,y:e.clientY};else edgeLook=null;player.yaw+=e.movementX*.0024*lookSensitivity;player.pitch=Math.max(-.8,Math.min(.8,player.pitch-e.movementY*.002*lookSensitivity));aim={x:.5,y:.5}});
-canvas.addEventListener('mouseleave',()=>{shooting=false;aiming=false;edgeLook=null});document.addEventListener('pointerlockerror',()=>{if(state==='playing')notify('边缘转向已启用：将鼠标停在画面边缘可持续转向 · 点击战场重试鼠标锁定',5)});
+if(['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='Tab'){e.preventDefault();if(e.repeat)return;if(state==='details')closeDetails();else openDetails();return}if(e.code==='Escape'){if(e.repeat)return;if(state==='details'){closeDetails();return}if(state==='playing')pause();else resume();return}if(state==='upgrade'&&['Digit1','Digit2','Digit3'].includes(e.code)){$('buff-options').children[Number(e.code.slice(-1))-1]?.click();return}if(e.code==='Space'&&!e.repeat)activateDodge();if(e.code==='KeyQ'&&!e.repeat)activeSkill();if(e.code==='KeyE'&&!e.repeat)activateOverdriveAction();if(e.code==='KeyF'&&!e.repeat)interactTactical();if(e.code==='KeyR'&&!e.repeat)doReload();if(state==='playing'){keyboardHolds.add(e.code);syncMovementKey(e.code)}});addEventListener('keyup',e=>{keyboardHolds.delete(e.code);syncMovementKey(e.code)});addEventListener('blur',suspendRun);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendRun()});document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='playing'&&!matchMedia('(pointer:coarse)').matches)pause()});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('mousedown',e=>{if(state!=='playing')return;if(!document.pointerLockElement&&e.button===0)lock();if(e.button===0){mouseShooting=true;syncShooting();fire()}if(e.button===2){if(role==='blade')launchHook();else aiming=true}});addEventListener('mouseup',e=>{if(e.button===0){mouseShooting=false;syncShooting()}if(e.button===2)aiming=false});addEventListener('mousemove',e=>{if(state!=='playing')return;if(!document.pointerLockElement&&e.target&&e.target!==canvas){edgeLook=null;return}if(!document.pointerLockElement&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY))edgeLook={x:e.clientX,y:e.clientY};else edgeLook=null;player.yaw+=e.movementX*.0024*lookSensitivity;player.pitch=Math.max(-.8,Math.min(.8,player.pitch-e.movementY*.002*lookSensitivity));aim={x:.5,y:.5}});
+canvas.addEventListener('mouseleave',()=>{mouseShooting=false;syncShooting();aiming=false;edgeLook=null});document.addEventListener('pointerlockerror',()=>{if(state==='playing')notify('边缘转向已启用：将鼠标停在画面边缘可持续转向 · 点击战场重试鼠标锁定',5)});
 canvas.addEventListener('touchstart',e=>{
  if(state!=='playing'||touchPos)return;
  const t=e.changedTouches[0];if(t)touchPos={id:t.identifier,x:t.clientX,y:t.clientY};
@@ -407,9 +411,9 @@ canvas.addEventListener('touchmove',e=>{
 },{passive:false});
 function releaseLookTouch(e){if(touchPos&&[...e.changedTouches].some(t=>t.identifier===touchPos.id))touchPos=null}
 canvas.addEventListener('touchend',releaseLookTouch);canvas.addEventListener('touchcancel',releaseLookTouch);
-document.querySelectorAll('[data-key]').forEach(b=>bindTouchHold(b,()=>keys[b.dataset.key]=true,()=>keys[b.dataset.key]=false));
+document.querySelectorAll('[data-key]').forEach(b=>bindTouchHold(b,()=>syncMovementKey(b.dataset.key),()=>syncMovementKey(b.dataset.key)));
 $('reload-action').onclick=doReload;$('touchReload').onclick=()=>role==='blade'?launchHook():doReload();
-bindTouchHold($('touchFire'),()=>{shooting=true;fire()},()=>shooting=false);
+bindTouchHold($('touchFire'),()=>{syncShooting();fire()},syncShooting);
 // Stop at combat event boundaries so releases, contacts, timers and pulses agree
 // even when a frame contains several of them. New projectiles start at release time.
 function lookStep(dt){
