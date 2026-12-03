@@ -24,14 +24,29 @@ export function beginTacticalEvent(event,player){
  return true;
 }
 
-export function advanceTacticalEvent(event,player,dt){
+export function advanceTacticalEvent(event,player,dt,from=player){
  if(!event||event.status==='complete'||event.status==='expired')return{completed:false,expired:false};
  const elapsed=Math.min(event.remaining,Math.max(0,Number(dt)||0));
  event.remaining=Math.max(0,event.remaining-elapsed);
  if(event.status==='charging'){
-  if(tacticalDistance(event,player)<=event.radius)event.progress=Math.min(event.channel,event.progress+elapsed);
-  else event.progress=Math.max(0,event.progress-elapsed*1.8);
-  if(event.progress>=event.channel){event.status='complete';event.progress=event.channel;return{completed:true,expired:false}}
+  // The path spans dt, even when the terminal expires partway through it.
+  const dx=player.x-from.x,dz=player.z-from.z,length=Math.hypot(dx,dz);
+  let entry=0,exit=0;
+  if(length>0){
+   const x=event.x-from.x,z=event.z-from.z,along=(x*dx+z*dz)/length,side=(x*dz-z*dx)/length;
+   if(Math.abs(side)<=event.radius){
+    const half=Math.sqrt(Math.max(0,event.radius*event.radius-side*side));
+    entry=Math.max(0,Math.min(elapsed,(along-half)/length*dt));
+    exit=Math.max(entry,Math.min(elapsed,(along+half)/length*dt));
+   }
+  }else if(tacticalDistance(event,from)<=event.radius)exit=elapsed;
+  event.progress=Math.max(0,event.progress-entry*1.8);
+  const needed=Math.max(0,event.channel-event.progress),inside=exit-entry;
+  if(needed<=inside+1e-10){
+   event.status='complete';event.progress=event.channel;
+   return{completed:true,expired:false,completedAt:Math.min(elapsed,entry+needed)};
+  }
+  event.progress=Math.max(0,event.progress+inside-(elapsed-exit)*1.8);
  }
  if(event.remaining<=0){event.status='expired';event.progress=0;return{completed:false,expired:true}}
  return{completed:false,expired:false};
