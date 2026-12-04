@@ -47,9 +47,9 @@ async function fixture(t, index = '入口') {
   return { directory, root, server, port };
 }
 
-function request(port, target, method = 'GET') {
+function request(port, target, method = 'GET', headers = {}) {
   return new Promise((resolve, reject) => {
-    const req = http.request({ host, port, path: target, method, agent: false }, res => {
+    const req = http.request({ host, port, path: target, method, headers, agent: false }, res => {
       const chunks = [];
       res.on('data', chunk => chunks.push(chunk));
       res.on('error', reject);
@@ -119,6 +119,168 @@ test('empty CSS assets retain their MIME type and zero byte length', async t => 
   assert.equal(result.headers['content-type'], 'text/css; charset=utf-8');
   assert.equal(result.headers['content-length'], '0');
   assert.equal(result.body, '');
+});
+
+test('unchanged GET and HEAD revalidate with weak, strong, list and wildcard conditions', async t => {
+  const { port } = await fixture(t);
+  const get = await request(port, '/nested/client.js');
+  assert.match(get.headers.etag, /^W\/"v1-[!#-~]+"$/);
+  assert.equal((await request(port, '/nested/client.js')).headers.etag, get.headers.etag);
+  const head = await request(port, '/nested/client.js', 'HEAD');
+  assert.equal(head.headers.etag, get.headers.etag);
+  for (const method of ['GET', 'HEAD']) {
+    for (const condition of [get.headers.etag, get.headers.etag.slice(2),
+      `"stale,tag", , ${get.headers.etag},`, '*']) {
+      const result = await request(port, '/nested/client.js', method, { 'If-None-Match': condition });
+      assert.equal(result.status, 304, `${method}: ${condition}`);
+      assert.equal(result.headers.etag, get.headers.etag);
+      assert.equal(result.headers['cache-control'], 'no-cache');
+      assert.equal(result.headers['x-content-type-options'], 'nosniff');
+      assert.ok(Number.isFinite(Date.parse(result.headers.date)));
+      assert.equal(result.headers['content-type'], undefined);
+      assert.equal(result.headers['content-length'], undefined);
+      assert.equal(result.body, '');
+    }
+  }
+});
+
+test('empty CSS can revalidate and stale or malformed conditions still return the full asset', async t => {
+  const { port, root } = await fixture(t);
+  await fs.writeFile(path.join(root, 'empty.css'), '');
+  const empty = await request(port, '/empty.css');
+  assert.match(empty.headers.etag, /^W\//);
+  for (const method of ['GET', 'HEAD']) {
+    const result = await request(port, '/empty.css', method, { 'If-None-Match': empty.headers.etag });
+    assert.equal(result.status, 304);
+    assert.equal(result.headers['content-type'], undefined);
+    assert.equal(result.headers['content-length'], undefined);
+    assert.equal(result.body, '');
+  }
+  const get = await request(port, '/nested/client.js');
+  for (const headers of [{ 'If-None-Match': 'W/"stale"' },
+    { 'If-None-Match': `${get.headers.etag}, junk` },
+    { 'If-Modified-Since': 'Fri, 31 Dec 9999 23:59:59 GMT' }]) {
+    const result = await request(port, '/nested/client.js', 'GET', headers);
+    assert.equal(result.status, 200);
+    assert.equal(result.body, 'export {}');
+    assert.equal(result.headers['content-length'], '9');
+    assert.equal(result.headers.etag, get.headers.etag);
+  }
+});
+
+test('wildcard conditions cannot bypass method, path, existence or directory checks', async t => {
+  const { directory, root, port } = await fixture(t);
+  const outside = path.join(directory, 'outside');
+  await fs.mkdir(outside);
+  await fs.writeFile(path.join(outside, 'client.js'), 'outside');
+  await fs.symlink(outside, path.join(root, 'outside-link'), process.platform === 'win32' ? 'junction' : 'dir');
+  for (const [target, status] of [['/%C3%28', 400], ['/%2e%2e/outside/client.js', 403],
+    ['/outside-link/client.js', 403], ['/missing.js', 404], ['/nested', 404]]) {
+    for (const method of ['GET', 'HEAD']) {
+      assert.equal((await request(port, target, method, { 'If-None-Match': '*' })).status, status, target);
+    }
+  }
+  const post = await request(port, '/', 'POST', { 'If-None-Match': '*' });
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.allow, 'GET, HEAD');
+});
+
+// Forward real descriptor IO; override only metadata or the failure under test.
+function wrapDescriptors(t, filename, decorate) {
+  const open = fs.open;
+  t.mock.method(fs, 'open', async (openedPath, ...args) => {
+    const file = await open(openedPath, ...args);
+    if (openedPath !== filename) return file;
+    return decorate(file);
+  });
+}
+
+test('same-length rewrites invalidate on descriptor mtime and ctime without timestamp sleeps', async t => {
+  const { port, root } = await fixture(t);
+  const filename = await fs.realpath(path.join(root, 'nested', 'client.js'));
+  const metadata = await fs.stat(filename);
+  const stat = fs.stat;
+  // Freeze only the pre-open snapshot so descriptor metadata must drive invalidation.
+  t.mock.method(fs, 'stat', async (checkedPath, ...args) => {
+    const current = await stat(checkedPath, ...args);
+    return checkedPath === filename ? metadata : current;
+  });
+  let mtimeMs = 1000.125;
+  let ctimeMs = 2000.25;
+  wrapDescriptors(t, filename, file => ({
+    stat: async () => ({ ...metadata, mtimeMs, ctimeMs }),
+    createReadStream: options => file.createReadStream(options),
+    close: () => file.close(),
+  }));
+  let previous = await request(port, '/nested/client.js');
+  assert.match(previous.headers.etag, /^W\//);
+  for (const [body, field] of [['export []', 'mtime'], ['export 42', 'ctime']]) {
+    await fs.writeFile(filename, body);
+    if (field === 'mtime') mtimeMs += 0.125;
+    else ctimeMs += 0.125;
+    const result = await request(port, '/nested/client.js', 'GET', { 'If-None-Match': previous.headers.etag });
+    assert.equal(result.status, 200, field);
+    assert.equal(result.body, body);
+    assert.equal(result.headers['content-length'], '9');
+    assert.notEqual(result.headers.etag, previous.headers.etag, field);
+    previous = result;
+  }
+});
+
+test('conditional GET and HEAD close opened descriptors without creating a read stream', async t => {
+  const { port, root } = await fixture(t);
+  const filename = await fs.realpath(path.join(root, 'nested', 'client.js'));
+  for (const method of ['GET', 'HEAD']) {
+    let closed;
+    let streams = 0;
+    const closure = new Promise(resolve => { closed = resolve; });
+    const files = [];
+    wrapDescriptors(t, filename, file => {
+      files.push(file);
+      return {
+        stat: () => file.stat(),
+        createReadStream: options => { streams += 1; return file.createReadStream(options); },
+        close: async () => { await file.close(); closed(); },
+      };
+    });
+    const result = await request(port, '/nested/client.js', method, { 'If-None-Match': '*' });
+    assert.equal(result.status, 304);
+    await closure;
+    assert.equal(streams, 0);
+    assert.equal(files.length, 1);
+    assert.equal(files[0].fd, -1);
+    t.mock.restoreAll();
+  }
+});
+
+test('conditional requests retain sanitized open and descriptor-stat failures and close resources', async t => {
+  const { port, root } = await fixture(t);
+  const filename = await fs.realpath(path.join(root, 'nested', 'client.js'));
+  for (const failure of ['open', 'stat']) {
+    const files = [];
+    const open = fs.open;
+    t.mock.method(fs, 'open', async (openedPath, ...args) => {
+      if (openedPath !== filename) return open(openedPath, ...args);
+      if (failure === 'open') throw new Error(`Failed open ${filename}`);
+      const file = await open(openedPath, ...args);
+      files.push(file);
+      return {
+        stat: async () => { throw new Error(`Failed stat ${filename}`); },
+        createReadStream: options => file.createReadStream(options),
+        close: () => file.close(),
+      };
+    });
+    for (const method of ['GET', 'HEAD']) {
+      const result = await request(port, '/nested/client.js', method, { 'If-None-Match': '*' });
+      assert.equal(result.status, 500, `${failure}: ${method}`);
+      assert.equal(result.body, method === 'HEAD' ? '' : 'Internal Server Error');
+      assert.equal(result.headers.etag, undefined);
+      assert.equal((await request(port, '/')).status, 200);
+    }
+    assert.equal(files.length, failure === 'stat' ? 2 : 0);
+    assert.ok(files.every(file => file.fd === -1));
+    t.mock.restoreAll();
+  }
 });
 
 test('unsupported methods return 405 and advertise the two supported methods', async t => {

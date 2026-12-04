@@ -3,6 +3,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { pipeline } = require('node:stream/promises');
 const { resolveAssetPath } = require('./asset-path.cjs');
+const { assetEntityTag, matchesIfNoneMatch } = require('./asset-validators.cjs');
 
 const allowedMethods = 'GET, HEAD';
 const contentTypes = {
@@ -40,8 +41,16 @@ async function serveAsset(root, req, res) {
     if (res.destroyed) return;
 
     file = await fs.open(asset.filename, 'r');
-    const { size } = await file.stat();
+    const descriptorMetadata = await file.stat();
     if (res.destroyed) return;
+
+    const { size } = descriptorMetadata;
+    const etag = assetEntityTag(descriptorMetadata);
+    res.setHeader('ETag', etag);
+    if (matchesIfNoneMatch(req.headers['if-none-match'], etag)) {
+      res.writeHead(304);
+      return res.end();
+    }
 
     res.writeHead(200, {
       'Content-Type': contentTypes[asset.extension] || 'application/octet-stream',

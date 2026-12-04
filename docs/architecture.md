@@ -1,4 +1,4 @@
-# VOID PROTOCOL v1.5.3 架构
+# VOID PROTOCOL v1.5.4 架构
 
 项目是无第三方运行依赖的浏览器单人 Canvas 游戏。`dist/` 本身就是发布源文件，不需要打包或构建；Node.js 20 及以上用于本地静态服务、测试和检查工具。私人站点直接托管 `dist/`，无需 Node 服务。
 
@@ -18,6 +18,7 @@ flowchart TD
   Helpers --> Rules[combat.js 等底层规则]
   Start[server.cjs / 启动] --> Static[server/static-server.cjs]
   Static --> Asset[server/asset-path.cjs]
+  Static --> Validators[server/asset-validators.cjs]
   Static -. HTTP 只读文件 .-> HTML
 ```
 
@@ -33,7 +34,7 @@ flowchart TD
 
 `createKeyboardInput({getState,actions,hold,release})` 返回 `keydown` / `keyup`，负责键盘快捷键路由、原生控件让行、重复按键和默认行为策略。`actions` 提供 `details()`、`escape()`、`upgrade(index)`、`dodge()`、`skill()`、`overdrive()`、`tactical()`、`reload()`；升级索引为 0–2。模块不导入浏览器全局、存储、规则或表现层，不自行注册监听器或保存战斗状态。每次事件读取当前状态，动作结束后再次确认作战状态才记录按住；keyup 无条件释放键盘来源。入口保留动作实现和来源合并，释放键盘不会取消仍按住的触屏方向。非作战界面的移动键保持原生滚动；Tab 仅在作战和详情中切换详情，其余四种状态保持焦点导航。
 
-服务端只负责本地静态文件：`server.cjs` 读取端口并监听，`createStaticServer({root})` 返回尚未监听的 HTTP server，路径解析器解码并限制访问根目录。浏览器模块不导入服务端，服务端不导入浏览器代码。新增平台与表现模块不反向导入组合入口；平台层不依赖规则或表现层，表现层不依赖平台层，平铺辅助模块不反向依赖新增层。
+服务端只负责本地静态文件：`server.cjs` 读取端口并监听，`createStaticServer({root})` 返回尚未监听的 HTTP server，路径解析器解码并限制访问根目录。`asset-validators.cjs` 只提供纯函数 `assetEntityTag(metadata)` 和 `matchesIfNoneMatch(header,currentTag)`，没有导入、缓存或监听器；静态服务保留响应决策、文件描述符和清理的所有权。浏览器模块不导入服务端，服务端不导入浏览器代码。新增平台与表现模块不反向导入组合入口；平台层不依赖规则或表现层，表现层不依赖平台层，平铺辅助模块不反向依赖新增层。
 
 ## 完整生产源文件清单
 
@@ -77,12 +78,17 @@ flowchart TD
 | `server.cjs` | 本地启动配置、监听地址和启动错误处理 |
 | `server/static-server.cjs` | HTTP 方法、响应头、流式发送与连接生命周期 |
 | `server/asset-path.cjs` | URL 解码、路径与 symlink 根目录限制 |
+| `server/asset-validators.cjs` | 纯元数据弱 ETag 生成和完整 If-None-Match 字段解析 |
 
 开发工具为 `scripts/check.mjs`（递归语法检查与检查命令入口）和 `scripts/module-graph.mjs`（模块引用、绑定、循环与边界验证）。测试共用 `tests/game-runtime.js` 的 VM 夹具；夹具仅注入入口明确导入的名称及别名，模块自身通过原生 ESM 加载，不把整个命名空间暴露给入口。
 
 ## 静态服务与限制
 
-运行 `npm start` 或 `node server.cjs`，默认地址为 `127.0.0.1:4177`；`PORT` 支持 0–65535，0 请求系统分配端口。导入服务模块不会占用端口。GET 与 HEAD 返回一致的状态、类型与长度，HEAD 不发送正文；响应使用 `Cache-Control: no-cache`，不实现 ETag/条件请求的 304 优化。其他方法为 405 并提供 `Allow: GET, HEAD`；非法编码为 400，目录越界和越界 symlink 为 403，缺失或非普通文件为 404，意外 I/O 错误为 500。读取使用文件流，连接断开时释放资源。
+运行 `npm start` 或 `node server.cjs`，默认地址为 `127.0.0.1:4177`；`PORT` 支持 0–65535，0 请求系统分配端口。导入服务模块不会占用端口。普通 GET 与 HEAD 返回一致的 200、类型、长度及弱 ETag，HEAD 不发送正文；响应继续使用 `Cache-Control: no-cache` 和 `X-Content-Type-Options: nosniff`。路径解析、预先 stat、打开文件、描述符 stat 及断连检查完成后，才依据描述符元数据生成 ETag 并检查 `If-None-Match`。匹配的 GET / HEAD 返回 304，保留 ETag、no-cache、nosniff 和 Node 自动 Date，没有 Content-Type、Content-Length、正文或读取流；提前返回仍经过同一 finally 关闭描述符。未匹配的 200 继续流式发送原有字节。
+
+`If-None-Match` 使用大小写敏感的弱比较，接受强标签、`W/` 标签、空格或 Tab、逗号列表、空成员和整个字段的 `*`；引号内逗号和字面反斜杠属于标签。整个字段都必须合法，匹配后仍有畸形后缀、未闭引号、小写 `w/`、混合通配符等均按未匹配处理。未提供标签、陈旧标签和仅有 If-Modified-Since 均返回 200。其他方法为 405 并提供 `Allow: GET, HEAD`；非法编码为 400，目录越界和越界 symlink 为 403，缺失或非普通文件为 404，意外 I/O 错误为 500，这些检查不能由条件请求绕过。读取使用文件流，连接断开时释放资源。
+
+弱 ETag 将数字 Stats 的 size、mtimeMs、ctimeMs、dev、ino 以版本化格式连接，不按秒取整，不读取内容或暴露路径。它不是内容摘要：相同内容遇到元数据变化可能重传，不同内容若五项元数据全部重复则可能错误返回 304。这是开发者自有本地预览接受的折衷，不能保证检测任意重写。服务不增加日期验证器、范围、压缩、watcher 或应用缓存。节省仅限本地正文传输与读取流工作；打开和 stat 仍执行，私人托管站点独立提供 `dist/`，不据此推断托管性能。
 
 这里没有账号、数据库、存档同步、排行榜、多人同步、业务 API 或应用级鉴权。本地服务仅绑定 loopback；私人站点的 owner-only 权限由原托管项目负责，不能把静态服务当成远程业务后端。页面中的设置仅保存在当前浏览器。
 
@@ -102,6 +108,6 @@ flowchart TD
 
 键盘适配器在无浏览器全局的 Node 中原生导入，独立验证八类动作、控件让行、重复按键、动态状态、无条件释放与实例隔离；共享运行时验证死亡/强化 Tab、非作战方向键和真实强化卡的数字键选择。VM 节点提供普通 `click()` 激活与 `focus(options)` 更新 `document.activeElement` 的行为，记录焦点选项及滚动偏移，导入仍限于入口声明的具名绑定。暂停/战报回归覆盖双轴滚动复位、更新完成后聚焦标题、重复调用保留阅读位置、详情返回和回菜单重新部署。既有失焦、混合输入、闪避、战术终端与精准换弹断言继续保留；原生焦点顺序、实际滚动和标题可见性由浏览器另行验证。
 
-静态服务使用临时根目录、真实 HTTP、文件与 symlink 覆盖状态码、GET/HEAD、路径限制、流中断及启动生命周期。模块检查使用临时嵌套模块验证缺失文件、错误具名绑定/重导出、循环、层边界与不支持语法；检查命令还用独立进程验证嵌套语法失败的退出码和诊断。实际非入口浏览器模块全部在没有浏览器全局对象的 Node 进程中原生导入。
+静态服务使用临时根目录、真实 HTTP、文件与 symlink 覆盖状态码、GET/HEAD、路径限制、流中断及启动生命周期。验证器纯测试覆盖五项元数据、弱比较、完整字段语法及畸形后缀；真实 HTTP 覆盖稳定标签、强弱与列表再验证、空文件、304 头部、条件请求错误优先级和描述符关闭。转发真实 IO 的描述符包装只控制 stat 的毫秒值，验证相同长度内容改写及 mtime / ctime 分别失效，不依赖等待或平台时间戳精度；304 包装确认没有创建读取流。模块检查使用临时嵌套模块验证缺失文件、错误具名绑定/重导出、循环、层边界与不支持语法；检查命令还用独立进程验证嵌套语法失败的退出码和诊断。实际非入口浏览器模块全部在没有浏览器全局对象的 Node 进程中原生导入。
 
 CI 配置在 Linux / Node.js 20 运行相同的测试与检查，并检查提交范围空白。自动化不能代替真实浏览器对画面、输入、Pointer Lock、设备尺寸与长局性能的检查；各次发布说明分别记录实际自动化、浏览器和未覆盖项目。
