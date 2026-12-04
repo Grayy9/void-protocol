@@ -43,11 +43,12 @@
 
 ### Task 2: Isolated platform preferences
 
-**Files:** Create `dist/platform/preferences.js`, `tests/preferences.test.js`; modify preference bootstrap only in `dist/game.js`.
+**Files:** Create `dist/platform/preferences.js`, `tests/preferences.test.js`; modify preference bootstrap only in `dist/game.js` and consolidate the duplicated sandbox in `tests/game.test.js`.
 
 **Interfaces:** `createPreferences({lookup, storage, reducedMotion=false, onChange=()=>{}})` returns getters `lookSensitivity`, `screenShake` and methods `setLookSensitivity(value,persist=true)`, `setScreenShake(value,persist=true)`. `storage` is a function returning storage, invoked inside try/catch. lookup resolves existing paired control IDs. onChange receives current `{lookSensitivity,screenShake}` after a user set; initialization uses getters after factory returns.
 
 - [ ] Add direct tests for independent instances, missing/throwing storage, throwing storage getter and setter, rounding/clamp/default, reduced-motion fallback, explicit saved preference, no startup writes, menu/pause synchronization with real instance values and stored strings. Observe missing module/API failures.
+- [ ] Before importing the new factory in game.js, switch the duplicate bootstrap in `tests/game.test.js` to shared `gameRuntime` while retaining every original assertion. The duplicate hardcoded import list otherwise breaks the full suite at this task's gate.
 - [ ] Move existing preference logic and binding into module without changing keys (`void-protocol-look-sensitivity`, `void-protocol-screen-shake`), limits (0.5–2.0 and 0–1), one-decimal quantization, displays (`×`, `%`) and all input multipliers. Keep entry `let lookSensitivity,screenShake` updated via onChange for existing regression observability. Do not touch simulation/input behavior.
 - [ ] Run preference/sensitivity/shake/keyboard tests and `npm test`; self-review and commit explicit files.
 
@@ -57,17 +58,17 @@
 
 **Interfaces:** `drawWorld(ctx,frame)` and `drawWeapon(ctx,frame)` receive explicit values and read-only entity references; projection exports named helpers with explicit camera/viewport/eyeHeight arguments. Frame uses width/height/focal/view/eyeHeight/time plus only the scene fields each renderer reads; weapon uses width/height/role/bladeSwing/aiming/walk/recoil/ammo/reloading/reloadProgress (number).
 
-- [ ] Characterize existing production Canvas commands on controlled fixed frames for six sectors and both roles, and rendering on paused/menu states; capture deterministic expectations in tests/fixtures if useful. Add direct projection tests with hand-derived coordinates (forward point maps to center; points crossing 0.15 clip; behind geometry omitted), plus frozen state render purity and independent invocation tests. New module contract tests fail before extraction; preserve existing characterization during extraction.
+- [ ] Characterize existing production Canvas commands on controlled fixed frames for six sectors and both roles, and rendering on paused/menu states; capture deterministic expectations in tests/fixtures if useful. Add direct projection tests with hand-derived coordinates (forward point maps to center), world geometry tests (points crossing 0.15 clip; behind geometry omitted), plus frozen state render purity and independent invocation tests. New module contract tests fail before extraction; preserve existing characterization during extraction.
 - [ ] Extract projection/camera and scene drawing (including sky, covers, enemies, shields, warnings, resources, tactical nodes, projectiles, effects and hook) and weapon geometry. Preserve color/near clipping/stable sort/opacity behavior. Pass explicit snapshot from frame; retain shake RNG, preview enemy generation, clocks and damage flash in entry. Do not introduce global getter context, browser globals inside presentation, mutation, or RNG.
 - [ ] Ensure unused entry rendering imports/arrays are removed and render modules remain browser/Node importable. Run focused drawing, shake, scenery and whole `npm test`; record entry size reduction and commit.
 
 ### Task 4: Integration, module validation and v1.5.0 documentation
 
-**Files:** Modify `tests/game-runtime.js`, `tests/game.test.js`, `package.json`, `.github/workflows/verify.yml`, `README.md`, `dist/index.html`; create `scripts/check.mjs`, `scripts/module-graph.mjs` if needed, `tests/module-graph.test.js`, `docs/architecture.md`, `docs/v1.5.0-release.md`.
+**Files:** Modify `tests/game-runtime.js`, `package.json`, `.github/workflows/verify.yml`, `README.md`, `dist/index.html`; create `scripts/check.mjs`, `scripts/module-graph.mjs` if needed, `tests/module-graph.test.js`, `docs/architecture.md`, `docs/v1.5.0-release.md`.
 
 **Interfaces:** `npm run check` checks nested published JS and server/script JS/CJS syntax and browser module imports/cycles/layer boundaries, returning nonzero with actionable file/reference on failures; reusable graph helper may serve tests. Node20 compatible. Keep existing `npm test` and `npm start`.
 
-- [ ] Consolidate duplicated game VM bootstrap in `tests/game.test.js` to shared `gameRuntime` while retaining every existing behavior assertion. Fix named import binding resolution in helper (use only requested imports/aliases; no Object.assign namespace leaks); keep narrow one-line named imports if a complete parser is unnecessary.
+- [ ] Fix named import binding resolution in shared `tests/game-runtime.js` (use only requested imports/aliases; no Object.assign namespace leaks); keep narrow one-line named imports if a complete parser is unnecessary. The duplicate suite was already consolidated in Task 2.
 - [ ] Test graph on temporary sample modules for missing import/incorrect named binding, cycle, browser-to-server reference and valid nested DAG; run native ESM imports on actual non-entry modules without DOM. Test helpful error exit for syntax failure and successful recursive validation including nested files. No external parser dependency.
 - [ ] Add recursive validation command and wire CI to it. Correct entry module imports as needed, without reformatting untouched combat code.
 - [ ] Update package/footer to 1.5.0, Node engine >=20 and README current release/commands. Write architecture doc with full production source inventory, dependency diagram, composition/domain/presentation/platform/server ownership, service limitations, extension guidelines and regression strategy. Release notes state actual evidence and remaining limitations.
