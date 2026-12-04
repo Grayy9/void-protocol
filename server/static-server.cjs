@@ -67,8 +67,9 @@ function createStaticServer({ root }) {
   // Node delivers CONNECT separately from ordinary HTTP requests.
   server.on('connect', (_req, socket) => {
     socket.on('error', () => socket.destroy());
-    socket.end(`HTTP/1.1 405 Method Not Allowed\r\nAllow: ${allowedMethods}\r\n` +
-      'Connection: close\r\nContent-Length: 0\r\n\r\n');
+    const response = `HTTP/1.1 405 Method Not Allowed\r\nAllow: ${allowedMethods}\r\n` +
+      'Connection: close\r\nContent-Length: 0\r\n\r\n';
+    socket.end(response, () => socket.destroy());
   });
   return server;
 }

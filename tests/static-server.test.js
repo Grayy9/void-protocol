@@ -3,6 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import http from 'node:http';
+import { createConnection } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -127,6 +128,28 @@ test('unsupported methods return 405 and advertise the two supported methods', a
     const result = await request(port, target, method);
     assert.equal(result.status, 405, method);
     assert.equal(result.headers.allow, 'GET, HEAD', method);
+  }
+});
+
+test('a rejected CONNECT peer cannot keep server shutdown pending after receiving the response', async t => {
+  const { server, port } = await fixture(t);
+  const peer = createConnection({ host, port, allowHalfOpen: true });
+  try {
+    let response = '';
+    peer.setEncoding('ascii').on('data', chunk => { response += chunk; });
+    const responseEnded = once(peer, 'end', { signal: AbortSignal.timeout(5000) });
+    peer.write('CONNECT 127.0.0.1:80 HTTP/1.1\r\nHost: 127.0.0.1:80\r\n\r\n');
+    await responseEnded;
+
+    assert.match(response, /^HTTP\/1\.1 405 Method Not Allowed\r\n/);
+    assert.match(response, /\r\nAllow: GET, HEAD\r\n/);
+    assert.ok(response.endsWith('\r\n\r\n'));
+    assert.equal(peer.writable, true);
+    const closed = once(server, 'close', { signal: AbortSignal.timeout(1000) });
+    server.close();
+    await assert.doesNotReject(closed, 'server should close while the client socket stays half-open');
+  } finally {
+    peer.destroy();
   }
 });
 
