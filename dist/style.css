@@ -58,7 +58,7 @@ body.playing #world{cursor:none}
 @media(max-width:700px){.dpad{left:max(12px,env(safe-area-inset-left));bottom:calc(160px + env(safe-area-inset-bottom));grid-template-columns:repeat(3,48px);gap:8px}.dpad button,.touch-actions button{width:48px;min-width:48px;height:48px;min-height:48px;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}.dpad button:active,.touch-actions button:active{background:#16433fe8;border-color:#a7ffe4;transform:scale(.97)}.touch-actions{right:max(12px,env(safe-area-inset-right));bottom:calc(160px + env(safe-area-inset-bottom));gap:8px}#touch p{right:max(12px,env(safe-area-inset-right));bottom:calc(230px + env(safe-area-inset-bottom))}}
 
 /* v1.2.7: adjustable look control */
-.look-control{width:min(330px,90vw);margin:0 0 16px;padding:10px 12px;border:1px solid #69d7d344;background:#07141cbb}
+.look-control{width:min(330px,100%);margin:0 0 16px;padding:10px 12px;border:1px solid #69d7d344;background:#07141cbb}
 .look-control label{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#c4e4e1;font-size:12px;letter-spacing:1px}
 .look-control output{color:var(--cyan);font:600 13px Consolas,monospace;font-variant-numeric:tabular-nums}
 .look-control input[type=range]{display:block;width:100%;min-height:44px;margin:3px 0;accent-color:var(--cyan);cursor:pointer;touch-action:pan-y}
@@ -237,6 +237,7 @@ body:has(.sector-control) .brief{display:none}
 /* v1.4.2: adjustable shake and scrollable settings on short viewports. */
 .shake-control label{font-size:14px}.shake-control small{font-size:12px}
 .dialog{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#66888d #0c1b28}
+.dialog button{min-width:0}
 @media(max-height:600px){.dialog{padding:20px}.dialog h2{font-size:28px;margin:12px 0}.dialog p{margin-bottom:12px}.dialog .look-control{margin-bottom:8px;padding:8px 10px}}
 
 
