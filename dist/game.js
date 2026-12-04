@@ -442,9 +442,12 @@ function nextCombatStep(dt){
  let step=dt;
  const boundary=seconds=>{if(Number.isFinite(seconds))step=Math.min(step,Math.max(1e-8,seconds))};
  const previewMovement=()=>{
-  let motion=playerMovement(lookStep(step),keys,stats.speed,sectorEvent,covers,dodgeState,grapple,step);
-  if(motion.wasDodging&&motion.phaseTime<step){boundary(motion.phaseTime);motion=playerMovement(lookStep(step),keys,stats.speed,sectorEvent,covers,dodgeState,grapple,step)}
-  return motion;
+  while(true){
+   const motion=playerMovement(lookStep(step),keys,stats.speed,sectorEvent,covers,dodgeState,grapple,step);
+   const contact=Math.min(motion.wasDodging?motion.phaseTime:Infinity,motion.walkTime);
+   if(contact>=step||step<=1e-8)return motion;
+   boundary(contact);
+  }
  };
  if(shooting&&shotCD>0)boundary(shotCD);
  if(shooting&&reloading>0)boundary(reloading);
@@ -454,6 +457,7 @@ function nextCombatStep(dt){
  if(sectorEvent?.kind==='pull'&&sectorEvent.phase==='active')boundary(1/240);
  for(const tank of capacitors)if(tank.status==='arming')boundary(tank.remaining);if(sectorEvent)boundary(sectorEvent.remaining);
  for(const warning of riftWarnings)boundary(warning.remaining);
+ previewMovement();
  for(const e of enemies){
   if(e.hp<=0)continue;
   if(e.attack)boundary(e.attack.remaining);
