@@ -19,7 +19,7 @@ export async function listJavaScriptFiles(directory) {
 
 // A small lexical scan, not a JavaScript parser. Node --check owns syntax checking.
 // Keep literals/comments out of module matching; scan ${...} as executable code.
-function tokens(source) {
+function tokens(source, filename) {
  const out = [];
  let i = 0;
  const push = (value, start, kind = 'code') => out.push({value, start, end:i, kind});
@@ -45,9 +45,15 @@ function tokens(source) {
     }
     push('template', start, 'literal'); continue;
    }
-   // The repository's regexp literals appear at expression starts. Other new
-   // module syntax is rejected below rather than guessed from partial matches.
-   if (ch === '/' && (!out.length || /^(?:[=(,:;!&|?{}\[]|return|throw)$/.test(out.at(-1).value))) {
+   // A closing brace may end an object expression (division follows) or a
+   // statement block (a regexp may follow). Never skip source by guessing here.
+   const previous = out.at(-1);
+   if (ch === '/' && previous?.kind === 'code' && previous.value === '}') {
+    const line = source.slice(0, start).split('\n').length;
+    throw new Error(`${filename}:${line}: unsupported ambiguous slash after }; parenthesize object division or use an explicit statement before a regexp`);
+   }
+   // The repository's regexp literals appear at these expression starts.
+   if (ch === '/' && (!previous || previous.kind === 'code' && /^(?:[=(,:;!&|?{\[]|return|throw)$/.test(previous.value))) {
     i++; let bracket = false;
     while (i < source.length) {
      if (source[i] === '\\') { i += 2; continue; }
@@ -74,7 +80,7 @@ function tokens(source) {
 }
 
 export function readModuleSyntax(source, filename) {
- const scanned = tokens(source), imports = [], exports = new Map();
+ const scanned = tokens(source, filename), imports = [], exports = new Map();
  const unsupported = (token, kind) => {
   const line = source.slice(0, token.start).split('\n').length;
   throw new Error(`${filename}:${line}: unsupported ${kind} syntax; use one-line named imports/re-exports and single named declarations`);
@@ -166,7 +172,7 @@ export async function validateModuleGraph(repositoryRoot) {
  try { if ((await stat(path.join(root, 'server.cjs'))).isFile()) serverFiles.push(path.join(root, 'server.cjs')); }
  catch (error) { if (error.code !== 'ENOENT') throw error; }
  for (const filename of serverFiles) {
-  const source = await readFile(filename, 'utf8'), scanned = tokens(source);
+  const source = await readFile(filename, 'utf8'), scanned = tokens(source, label(filename));
   for (let i = 0; i < scanned.length; i++) {
    const token = scanned[i];
    if (token.kind !== 'code' || token.value !== 'require' || scanned[i + 1]?.value !== '(') continue;

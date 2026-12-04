@@ -129,6 +129,37 @@ test('recursive checker returns a nonzero exit for graph failure', async t => {
  assert.match(result.stderr, /game\.js.*absent\.js/);
 });
 
+for (const [name, declaration] of [
+ ['static missing import', "import {missing} from './absent.js';"],
+ ['unsupported dynamic import', "const load = () => import('./absent.js');"],
+]) test('division after an object cannot hide ' + name + ' from the graph or CLI', async t => {
+ const root = await fixture(t, {'dist/game.js':`const n = {valueOf: () => 10} / 2;\n${declaration}`});
+ const result = spawnSync(process.execPath, [checker, root], {encoding:'utf8'});
+ assert.equal(result.status, 1, result.stdout);
+ assert.match(result.stderr, /dist\/game\.js:1:.*ambiguous slash/i);
+ await assert.rejects(() => graph(root), /dist\/game\.js:1:.*ambiguous slash/i);
+});
+
+test('module graph explicitly diagnoses slash ambiguity after a statement block', async t => {
+ const root = await fixture(t, {'dist/game.js':"if (true) {} /import/.test('text');"});
+ await assert.rejects(() => graph(root), /game\.js:1:.*ambiguous slash/i);
+});
+
+test('division after quoted operator text cannot shield a following missing import', async t => {
+ const root = await fixture(t, {'dist/game.js':"const n = '=' / 2;\nimport {missing} from './absent.js';"});
+ const result = spawnSync(process.execPath, [checker, root], {encoding:'utf8'});
+ assert.equal(result.status, 1, result.stdout);
+ assert.match(result.stderr, /game\.js.*absent\.js.*missing/i);
+ await assert.rejects(() => graph(root), /game\.js.*absent\.js.*missing/i);
+});
+
+test('module graph still ignores regular expression text and comments after closing braces', async t => {
+ const root = await fixture(t, {'dist/game.js':"const pattern = /\\b(import|export)\\b/;\nconst n = ({valueOf: () => 10}) / 2;\nconst value = {}; /* import {bad} from './missing.js'; */\nconst text = 'export default'; // import('./missing.js')"});
+ await graph(root);
+ const result = spawnSync(process.execPath, [checker, root], {encoding:'utf8'});
+ assert.equal(result.status, 0, result.stderr);
+});
+
 test('shared VM fixture resolves requested names and aliases without namespace leaks', async t => {
  const root = await fixture(t, {'dist/values.js':'export const requested = 7;\nexport const hidden = 8;'});
  const {loadNamedImports} = await import('./game-runtime.js');
