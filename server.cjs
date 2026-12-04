@@ -1,3 +1,29 @@
-const http=require('http'),fs=require('fs'),path=require('path');
-const root=path.join(__dirname,'dist');
-http.createServer((req,res)=>{let file;try{file=path.resolve(root,'.'+decodeURIComponent(req.url.split('?')[0]==='/'?'/index.html':req.url.split('?')[0]))}catch{res.writeHead(400).end();return}if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404).end('Not found');return}res.setHeader('Content-Type',({'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8'})[path.extname(file)]||'application/octet-stream');res.end(data)})}).listen(4177,'127.0.0.1',()=>console.log('Local: http://127.0.0.1:4177'));
+const path = require('node:path');
+const { createStaticServer } = require('./server/static-server.cjs');
+
+function readPort(value = '4177') {
+  const port = Number(value);
+  if (!/^\d+$/.test(value) || port > 65535) {
+    throw new Error('PORT must be an integer from 0 to 65535');
+  }
+  return port;
+}
+
+function reportStartupError(error) {
+  console.error(`Unable to start static server: ${error.message}`);
+  process.exitCode = 1;
+}
+
+if (require.main === module) {
+  try {
+    const port = readPort(process.env.PORT);
+    const server = createStaticServer({ root: path.join(__dirname, 'dist') });
+    server.once('error', reportStartupError);
+    server.listen(port, '127.0.0.1', () => {
+      const { address, port: boundPort } = server.address();
+      console.log(`Local: http://${address}:${boundPort}`);
+    });
+  } catch (error) {
+    reportStartupError(error);
+  }
+}
