@@ -17,11 +17,8 @@ jobs:
         with:
           node-version: 20
       - run: npm test
-      - name: Check published JavaScript
-        shell: bash
-        run: |
-          set -euo pipefail
-          for file in dist/*.js; do node --check "$file"; done
+      - name: Check JavaScript and module boundaries
+        run: npm run check
       - name: Check committed whitespace
         shell: bash
         run: |

@@ -1,0 +1,97 @@
+# VOID PROTOCOL v1.5.0 架构
+
+项目是无第三方运行依赖的浏览器单人 Canvas 游戏。`dist/` 本身就是发布源文件，不需要打包或构建；Node.js 20 及以上用于本地静态服务、测试和检查工具。私人站点直接托管 `dist/`，无需 Node 服务。
+
+## 所有权与依赖方向
+
+```mermaid
+flowchart TD
+  HTML[dist/index.html] --> Game[game.js / 编排与战斗状态]
+  Game --> Pref[platform/preferences.js]
+  Game --> World[presentation/world.js]
+  Game --> Weapon[presentation/weapon.js]
+  Game --> Helpers[平铺规则、绘制与 HUD 辅助模块]
+  World --> Projection[presentation/projection.js]
+  World --> Helpers
+  Weapon --> Combo[combo.js]
+  Helpers --> Rules[combat.js 等底层规则]
+  Start[server.cjs / 启动] --> Static[server/static-server.cjs]
+  Static --> Asset[server/asset-path.cjs]
+  Static -. HTTP 只读文件 .-> HTML
+```
+
+`game.js` 是浏览器组合入口，拥有 DOM、输入、音效、帧循环、战斗时钟、菜单预览、震屏随机数以及实际作战状态。它创建设置实例，并在每帧把当前值与对象引用交给表现层。`nextCombatStep`、`update`、`updateStep` 仍在入口中：这次拆分不迁移其事件顺序、碰撞算法或随机数消耗。
+
+领域规则主要位于平铺的 `dist/*.js` 辅助模块中，按显式参数计算移动、攻击、成长与事件。部分历史模块同时导出规则和绘制方法，例如 `capacitors.js`、`sector-events.js`、`refraction.js`；`expansion.js` 也保留既有兼容重导出。它们并非全部纯规则层，这轮保留已有调用关系，不进行额外的大规模搬迁。
+
+表现层通过 `drawWorld(ctx, frame)`、`drawWeapon(ctx, frame)` 接收当前画面。`frame` 是普通对象，借用对象引用仅供本次同步绘制读取；绘制不推进时钟、不调用随机数、不发放奖励，也不修改战斗对象。投影单独接受相机、眼高和视口参数。世界绘制保留 0.15 近裁面、深度相同时多边形先于线段、原有眼高规则及透明度复位。
+
+平台层 `createPreferences({lookup, storage, reducedMotion, onChange})` 负责两个入口的灵敏度、震屏控件、数值规范化和持久化。`storage` 是惰性提供函数，读取或写入失败时仍可使用当前设置；实例独立，初始化不写存储。`onChange` 更新入口实时倍率，输入处理不反复查询 DOM。
+
+服务端只负责本地静态文件：`server.cjs` 读取端口并监听，`createStaticServer({root})` 返回尚未监听的 HTTP server，路径解析器解码并限制访问根目录。浏览器模块不导入服务端，服务端不导入浏览器代码。新增平台与表现模块不反向导入组合入口；平台层不依赖规则或表现层，表现层不依赖平台层，平铺辅助模块不反向依赖新增层。
+
+## 完整生产源文件清单
+
+以下列出全部 `dist/` 文件和本地服务源码。规则与绘制混合的历史文件按其实际职责说明。
+
+| 文件 | 所有权与职责 |
+| --- | --- |
+| `dist/index.html` | 页面结构、菜单、HUD、触屏控件及原生 ESM 入口 |
+| `dist/style.css` | 战场、HUD、暂停、强化与响应式样式 |
+| `dist/menu-entry.css` | 主菜单和进入战场区域样式 |
+| `dist/game.js` | 组合入口、状态、输入、音效、事件推进与帧循环 |
+| `dist/platform/preferences.js` | 灵敏度与震屏实例、控件同步、容错持久化 |
+| `dist/presentation/projection.js` | 相机变换、屏幕投影、近裁面裁剪 |
+| `dist/presentation/world.js` | 世界绘制、深度排序及场景/实体/特效组合 |
+| `dist/presentation/weapon.js` | 第一人称步枪、相位刃和连段绘制 |
+| `dist/combat.js` | 掩体、射线、连续碰撞、弹药与弱点命中几何 |
+| `dist/progression.js` | 属性、强化过滤/抽选/预览、波次与敌方属性 |
+| `dist/blade.js` | 刃击/斩弹判定、挂钩锚点与路径移动 |
+| `dist/attacks.js` | 敌方攻击规划、发射、冲锋与轮转顺序 |
+| `dist/attack-visuals.js` | 弹丸、光束、预警与冲击特效绘制 |
+| `dist/combo.js` | 三段挥砍状态、姿态插值与刀光轨迹 |
+| `dist/battlefields.js` | 六大战区定义、掩体布局与波次选区 |
+| `dist/navigation.js` | 敌方绕掩体路径导航 |
+| `dist/movement.js` | 玩家步行、冲刺、贴边移动及位移预测 |
+| `dist/expansion.js` | 导弹转向、裂隙规则及既有场景兼容重导出 |
+| `dist/v11.js` | 角色说明、战报、挂钩预览、威胁聚合与属性行 |
+| `dist/loot.js` | 掉落类型、概率选择和角色资源效果 |
+| `dist/hunt.js` | 猎杀契约创建、时限与完成状态 |
+| `dist/overdrive.js` | 连杀积蓄、超载激活、时限与攻击间隔倍率 |
+| `dist/tactical.js` | 战术终端交互、范围、充能与奖励状态 |
+| `dist/dodge.js` | 相位闪避位移、冷却与反击窗口 |
+| `dist/capacitors.js` | 脉冲罐、连锁引爆、射线/爆炸判定与罐体绘制 |
+| `dist/sector-events.js` | 战区环境事件、作用范围、移动影响与预警绘制 |
+| `dist/threat-pacing.js` | 当前威胁预警计数，供入口协调攻击节奏 |
+| `dist/refraction.js` | 织盾减伤来源、掩体遮挡与护盾连线绘制 |
+| `dist/radar.js` | 雷达与战术地图绘制 |
+| `dist/scenery.js` | 场地、主题掩体、外部装饰与星空绘制 |
+| `dist/visuals.js` | 掩体和敌方模型绘制 |
+| `dist/buff-hud.js` | 强化叠层、罗马数字与 HUD 节点更新 |
+| `server.cjs` | 本地启动配置、监听地址和启动错误处理 |
+| `server/static-server.cjs` | HTTP 方法、响应头、流式发送与连接生命周期 |
+| `server/asset-path.cjs` | URL 解码、路径与 symlink 根目录限制 |
+
+开发工具为 `scripts/check.mjs`（递归语法检查与检查命令入口）和 `scripts/module-graph.mjs`（模块引用、绑定、循环与边界验证）。测试共用 `tests/game-runtime.js` 的 VM 夹具；夹具仅注入入口明确导入的名称及别名，模块自身通过原生 ESM 加载，不把整个命名空间暴露给入口。
+
+## 静态服务与限制
+
+运行 `npm start` 或 `node server.cjs`，默认地址为 `127.0.0.1:4177`；`PORT` 支持 0–65535，0 请求系统分配端口。导入服务模块不会占用端口。GET 与 HEAD 返回一致的状态、类型与长度，HEAD 不发送正文；响应使用 `Cache-Control: no-cache`，不实现 ETag/条件请求的 304 优化。其他方法为 405 并提供 `Allow: GET, HEAD`；非法编码为 400，目录越界和越界 symlink 为 403，缺失或非普通文件为 404，意外 I/O 错误为 500。读取使用文件流，连接断开时释放资源。
+
+这里没有账号、数据库、存档同步、排行榜、多人同步、业务 API 或应用级鉴权。本地服务仅绑定 loopback；私人站点的 owner-only 权限由原托管项目负责，不能把静态服务当成远程业务后端。页面中的设置仅保存在当前浏览器。
+
+## 扩展约定
+
+先确定状态归属，再添加参数明确的小模块。新规则使用领域对象和数值参数，不读取 DOM 或浏览器存储；新的画面逻辑通过画面参数读取状态，保持无副作用。设置继续通过平台实例同步菜单与暂停入口，新增网络功能必须另行设计服务、协议与数据所有权。
+
+当前检查器有意只识别项目实际使用的 ESM 声明：单行 `import {name, original as alias} from './file.js';`、单行具名重导出以及单名称的 `export function`、`export const/let/var` 声明。引用需使用明确扩展名和相对路径。动态导入、默认/命名空间/副作用导入、跨行导入、星号重导出、默认导出、多个变量合写的导出等会给出文件与不支持语法的诊断；确需新形式时先增加临时模块测试，再扩展检查器。它不是通用 ECMAScript 解析器：Node 的 `--check` 负责语法正确性，原生 import 测试验证实际非入口模块的链接与求值。
+
+提交前运行 `npm test`、`npm run check` 和 `git diff --check`。检查命令递归覆盖 `dist/`、`server/`、`scripts/` 中所有 JS/CJS/MJS 与根 `server.cjs`，验证全部浏览器模块（包括未被入口引用的文件）、具名绑定与重导出、循环、浏览器/服务端及新层边界，并检查首页本地 script/link 资源是否存在。工具不启动服务、不执行组合入口。
+
+## 回归策略
+
+原有作战回归保留共享运行时对入口闭包的访问，继续验证两角色、六战区、事件次序、连续碰撞、暂停冻结、波次强化与重开清理。设置使用原生 import 测试实例独立、存储异常、减少动态效果和双入口同步。表现层使用原生 import、冻结画面对象和记录 Canvas 指令验证投影、裁剪、深度顺序及没有 DOM/随机数副作用；六战区 × 双角色及暂停/菜单共 14 组绘制特征将浮点数归一到百万分之一，以容纳跨平台三角函数末位差异。
+
+静态服务使用临时根目录、真实 HTTP、文件与 symlink 覆盖状态码、GET/HEAD、路径限制、流中断及启动生命周期。模块检查使用临时嵌套模块验证缺失文件、错误具名绑定/重导出、循环、层边界与不支持语法；检查命令还用独立进程验证嵌套语法失败的退出码和诊断。实际非入口浏览器模块全部在没有浏览器全局对象的 Node 进程中原生导入。
+
+CI 配置在 Linux / Node.js 20 运行相同的测试与检查，并检查提交范围空白。自动化不能代替真实浏览器对画面、输入、Pointer Lock、设备尺寸与长局性能的检查；各次发布说明分别记录实际自动化、浏览器和未覆盖项目。

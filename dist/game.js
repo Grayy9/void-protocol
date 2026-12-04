@@ -5,7 +5,7 @@ import {refractionSource,REFRACTION} from './refraction.js';
 import {sectors,createBattlefield} from './battlefields.js';
 import {createNavigator} from './navigation.js';
 import {sectorForWave,steerRocket,isRiftAlertWave,createRiftWarning,advanceRiftWarnings,riftBlastTargets} from './expansion.js';
-import {REST_POSE,nextStage,comboGuidance} from './combo.js';
+import {REST_POSE,nextStage,comboGuidance,swingPose} from './combo.js';
 import {roles,newReport,hookPreview,threatGroups,attributeRows} from './v11.js';
 import {slashHits,sweepSlash,hookTarget,hookStep} from './blade.js';
 import {planAttack,releaseAttack,advanceCharge,attackOrder} from './attacks.js';
