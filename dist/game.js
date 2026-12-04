@@ -22,30 +22,17 @@ import {createCapacitors,armCapacitor,advanceCapacitors,capacitorRayTarget,capac
 import {createSectorEvent,advanceSectorEvent,sectorEventAffects,sectorEventMoveScale,pullFromSectorEvent,drawSectorEvent,SECTOR_EVENT_WARNING} from './sector-events.js';
 import {countActiveThreatWarnings} from './threat-pacing.js';
 import {playerMovement} from './movement.js';
+import {createPreferences} from './platform/preferences.js';
 const nodeCache=new Map();const $=id=>{if(!nodeCache.has(id))nodeCache.set(id,document.getElementById(id));return nodeCache.get(id)},canvas=$('world'),ctx=canvas.getContext('2d',{alpha:false}),radar=$('radar').getContext('2d');
 let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio,1.5,Math.sqrt(2400000/(W*H))),focal=H*.85;
 function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio,1.5,Math.sqrt(2400000/(W*H)));canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);focal=H*.85}addEventListener('resize',resize);resize();
-const LOOK_SENSITIVITY_KEY='void-protocol-look-sensitivity';
-const lookSensitivityInputs=[['look-sensitivity','look-sensitivity-value'],['look-sensitivity-pause','look-sensitivity-pause-value']];
-function normalizeLookSensitivity(value){const n=Number(value);return Number.isFinite(n)?Math.round(Math.max(.5,Math.min(2,n))*10)/10:1}
-function readLookSensitivity(){try{const saved=localStorage.getItem(LOOK_SENSITIVITY_KEY);return saved===null?1:normalizeLookSensitivity(saved)}catch{return 1}}
-let lookSensitivity=readLookSensitivity();
-function setLookSensitivity(value,persist=true){lookSensitivity=normalizeLookSensitivity(value);for(const [inputId,outputId] of lookSensitivityInputs){const input=$(inputId),output=$(outputId);input.value=lookSensitivity.toFixed(1);output.value=lookSensitivity.toFixed(1)+'×';output.textContent=lookSensitivity.toFixed(1)+'×'}if(persist)try{localStorage.setItem(LOOK_SENSITIVITY_KEY,lookSensitivity.toFixed(1))}catch{}}
-for(const [inputId] of lookSensitivityInputs)$(inputId).oninput=event=>setLookSensitivity(event?.currentTarget?.value??$(inputId).value);
-setLookSensitivity(lookSensitivity,false);
-const SCREEN_SHAKE_KEY='void-protocol-screen-shake';
-const defaultScreenShake=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1;
-const screenShakeInputs=[['screen-shake','screen-shake-value'],['screen-shake-pause','screen-shake-pause-value']];
-function normalizeScreenShake(value){const n=Number(value);return Number.isFinite(n)?Math.round(Math.max(0,Math.min(1,n))*10)/10:defaultScreenShake}
-function readScreenShake(){try{const saved=localStorage.getItem(SCREEN_SHAKE_KEY);return saved===null?defaultScreenShake:normalizeScreenShake(saved)}catch{return defaultScreenShake}}
-let screenShake=readScreenShake();
-function setScreenShake(value,persist=true){
- screenShake=normalizeScreenShake(value);
- for(const [inputId,outputId] of screenShakeInputs){$(inputId).value=screenShake.toFixed(1);$(outputId).value=Math.round(screenShake*100)+'%';$(outputId).textContent=Math.round(screenShake*100)+'%'}
- if(persist)try{localStorage.setItem(SCREEN_SHAKE_KEY,screenShake.toFixed(1))}catch{}
-}
-for(const [inputId] of screenShakeInputs)$(inputId).oninput=event=>setScreenShake(event?.currentTarget?.value??$(inputId).value);
-setScreenShake(screenShake,false);
+const preferences=createPreferences({
+ lookup:$,
+ storage:()=>localStorage,
+ reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
+ onChange:values=>{lookSensitivity=values.lookSensitivity;screenShake=values.screenShake},
+});
+let {lookSensitivity,screenShake}=preferences;
 
 let seed=722;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}let buffSeed=(Math.random()*4294967296)>>>0;function buffRandom(){buffSeed=(buffSeed*1664525+1013904223)>>>0;return buffSeed/4294967296}let lootSeed=(Math.random()*4294967296)>>>0;function lootRandom(){lootSeed=(lootSeed*1664525+1013904223)>>>0;return lootSeed/4294967296}
 const stars=Array.from({length:470},()=>({x:rand(),y:rand(),r:rand()*1.2+.2,a:rand()*.7+.2}));
