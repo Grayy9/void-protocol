@@ -1,4 +1,4 @@
-# VOID PROTOCOL v1.5.0 架构
+# VOID PROTOCOL v1.5.2 架构
 
 项目是无第三方运行依赖的浏览器单人 Canvas 游戏。`dist/` 本身就是发布源文件，不需要打包或构建；Node.js 20 及以上用于本地静态服务、测试和检查工具。私人站点直接托管 `dist/`，无需 Node 服务。
 
@@ -8,6 +8,7 @@
 flowchart TD
   HTML[dist/index.html] --> Game[game.js / 编排与战斗状态]
   Game --> Pref[platform/preferences.js]
+  Game --> Keyboard[platform/keyboard.js]
   Game --> World[presentation/world.js]
   Game --> Weapon[presentation/weapon.js]
   Game --> Helpers[平铺规则、绘制与 HUD 辅助模块]
@@ -20,13 +21,15 @@ flowchart TD
   Static -. HTTP 只读文件 .-> HTML
 ```
 
-`game.js` 是浏览器组合入口，拥有 DOM、输入、音效、帧循环、战斗时钟、菜单预览、震屏随机数以及实际作战状态。它创建设置实例，并在每帧把当前值与对象引用交给表现层。`nextCombatStep`、`update`、`updateStep` 仍在入口中：这次拆分不迁移其事件顺序、碰撞算法或随机数消耗。
+`game.js` 是浏览器组合入口，拥有 DOM、输入监听器、键盘/触屏各自的按住集合、鼠标与触屏处理、失焦与页面生命周期、音效、帧循环、战斗时钟、菜单预览、震屏随机数以及实际作战状态。它创建设置和键盘实例，向键盘注入动作与状态读取回调，并在每帧把当前值与对象引用交给表现层。`nextCombatStep`、`update`、`updateStep` 仍在入口中：这次拆分不迁移其事件顺序、碰撞算法或随机数消耗。
 
 领域规则主要位于平铺的 `dist/*.js` 辅助模块中，按显式参数计算移动、攻击、成长与事件。部分历史模块同时导出规则和绘制方法，例如 `capacitors.js`、`sector-events.js`、`refraction.js`；`expansion.js` 也保留既有兼容重导出。它们并非全部纯规则层，这轮保留已有调用关系，不进行额外的大规模搬迁。
 
 表现层通过 `drawWorld(ctx, frame)`、`drawWeapon(ctx, frame)` 接收当前画面。`frame` 是普通对象，借用对象引用仅供本次同步绘制读取；绘制不推进时钟、不调用随机数、不发放奖励，也不修改战斗对象。投影单独接受相机、眼高和视口参数。世界绘制保留 0.15 近裁面、深度相同时多边形先于线段、原有眼高规则及透明度复位。
 
 平台层 `createPreferences({lookup, storage, reducedMotion, onChange})` 负责两个入口的灵敏度、震屏控件、数值规范化和持久化。`storage` 是惰性提供函数，读取或写入失败时仍可使用当前设置；实例独立，初始化不写存储。`onChange` 更新入口实时倍率，输入处理不反复查询 DOM。
+
+`createKeyboardInput({getState,actions,hold,release})` 返回 `keydown` / `keyup`，负责键盘快捷键路由、原生控件让行、重复按键和默认行为策略。`actions` 提供 `details()`、`escape()`、`upgrade(index)`、`dodge()`、`skill()`、`overdrive()`、`tactical()`、`reload()`；升级索引为 0–2。模块不导入浏览器全局、存储、规则或表现层，不自行注册监听器或保存战斗状态。每次事件读取当前状态，动作结束后再次确认作战状态才记录按住；keyup 无条件释放键盘来源。入口保留动作实现和来源合并，释放键盘不会取消仍按住的触屏方向。非作战界面的移动键保持原生滚动；Tab 仅在作战和详情中切换详情，其余四种状态保持焦点导航。
 
 服务端只负责本地静态文件：`server.cjs` 读取端口并监听，`createStaticServer({root})` 返回尚未监听的 HTTP server，路径解析器解码并限制访问根目录。浏览器模块不导入服务端，服务端不导入浏览器代码。新增平台与表现模块不反向导入组合入口；平台层不依赖规则或表现层，表现层不依赖平台层，平铺辅助模块不反向依赖新增层。
 
@@ -39,8 +42,9 @@ flowchart TD
 | `dist/index.html` | 页面结构、菜单、HUD、触屏控件及原生 ESM 入口 |
 | `dist/style.css` | 战场、HUD、暂停、强化与响应式样式 |
 | `dist/menu-entry.css` | 主菜单和进入战场区域样式 |
-| `dist/game.js` | 组合入口、状态、输入、音效、事件推进与帧循环 |
+| `dist/game.js` | 组合入口、状态、动作、输入监听器与来源合并、音效、事件推进与帧循环 |
 | `dist/platform/preferences.js` | 灵敏度与震屏实例、控件同步、容错持久化 |
+| `dist/platform/keyboard.js` | 注入依赖的键盘路由、原生控件与弹层导航、重复按键和默认行为策略 |
 | `dist/presentation/projection.js` | 相机变换、屏幕投影、近裁面裁剪 |
 | `dist/presentation/world.js` | 世界绘制、深度排序及场景/实体/特效组合 |
 | `dist/presentation/weapon.js` | 第一人称步枪、相位刃和连段绘制 |
@@ -93,6 +97,8 @@ flowchart TD
 ## 回归策略
 
 原有作战回归保留共享运行时对入口闭包的访问，继续验证两角色、六战区、事件次序、连续碰撞、暂停冻结、波次强化与重开清理。设置使用原生 import 测试实例独立、存储异常、减少动态效果和双入口同步。表现层使用原生 import、冻结画面对象和记录 Canvas 指令验证投影、裁剪、深度顺序及没有 DOM/随机数副作用；六战区 × 双角色及暂停/菜单共 14 组绘制特征将浮点数归一到百万分之一，以容纳跨平台三角函数末位差异。
+
+键盘适配器在无浏览器全局的 Node 中原生导入，独立验证八类动作、控件让行、重复按键、动态状态、无条件释放与实例隔离；共享运行时验证死亡/强化 Tab、非作战方向键和真实强化卡的数字键选择。VM 节点只补充普通 `click()` 激活行为，导入仍限于入口声明的具名绑定。既有失焦、混合输入、闪避、战术终端与精准换弹断言继续保留。
 
 静态服务使用临时根目录、真实 HTTP、文件与 symlink 覆盖状态码、GET/HEAD、路径限制、流中断及启动生命周期。模块检查使用临时嵌套模块验证缺失文件、错误具名绑定/重导出、循环、层边界与不支持语法；检查命令还用独立进程验证嵌套语法失败的退出码和诊断。实际非入口浏览器模块全部在没有浏览器全局对象的 Node 进程中原生导入。
 
