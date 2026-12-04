@@ -271,3 +271,14 @@ body:has(.sector-control) .brief{display:none}
 /* Counter readiness reuses the dodge action and preserves the aiming point. */
 #dodge-button[data-counter=true]{border-color:#ffd48a;color:#ffe6b5;background:#352715e8;white-space:pre-line;line-height:1.25;padding-top:5px;padding-bottom:5px}
 #crosshair[data-counter=true]{outline:1px solid #ffd48a;outline-offset:6px;border-radius:50%;box-shadow:0 0 14px #ffd48a66}
+
+/* Shield protection uses a reserved row so acquisition never shifts the vitals. */
+#shield-status{display:flex;align-items:center;justify-content:space-between;gap:6px;width:230px;height:24px;padding:1px 4px;border-left:2px solid #9eeaff;background:#071c2be6;color:#c7f4ff;font:14px/20px Consolas,'Microsoft YaHei',sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+#shield-status[data-state=inactive]{visibility:hidden}
+#shield-status[data-state=expiring]{border-color:#ffd488;color:#ffe1a8;background:#302414eb}
+#shield-time{flex:none}
+@media(max-width:700px),(max-height:500px){#shield-status{width:130px}}
+@media(max-width:700px),(max-height:500px){
+ #touch{transform:translateY(-24px)}
+ #skill-button,#dodge-button,#pauseButton{margin-bottom:24px}
+}
