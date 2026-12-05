@@ -1,4 +1,4 @@
-# VOID PROTOCOL v1.5.4 架构
+# VOID PROTOCOL v1.5.5 架构
 
 项目是无第三方运行依赖的浏览器单人 Canvas 游戏。`dist/` 本身就是发布源文件，不需要打包或构建；Node.js 20 及以上用于本地静态服务、测试和检查工具。私人站点直接托管 `dist/`，无需 Node 服务。
 
@@ -9,6 +9,7 @@ flowchart TD
   HTML[dist/index.html] --> Game[game.js / 编排与战斗状态]
   Game --> Pref[platform/preferences.js]
   Game --> Keyboard[platform/keyboard.js]
+  Game --> Look[platform/look.js]
   Game --> World[presentation/world.js]
   Game --> Weapon[presentation/weapon.js]
   Game --> Helpers[平铺规则、绘制与 HUD 辅助模块]
@@ -22,7 +23,7 @@ flowchart TD
   Static -. HTTP 只读文件 .-> HTML
 ```
 
-`game.js` 是浏览器组合入口，拥有 DOM、输入监听器、键盘/触屏各自的按住集合、鼠标与触屏处理、失焦与页面生命周期、音效、帧循环、战斗时钟、菜单预览、震屏随机数以及实际作战状态。它创建设置和键盘实例，向键盘注入动作与状态读取回调，并在每帧把当前值与对象引用交给表现层。`nextCombatStep`、`update`、`updateStep` 仍在入口中：这次拆分不迁移其事件顺序、碰撞算法或随机数消耗。
+`game.js` 是浏览器组合入口，拥有 DOM、输入监听器、键盘与触屏按钮的按住集合、Pointer Lock 请求及提示、失焦与页面生命周期、音效、帧循环、战斗时钟、菜单预览、震屏随机数以及实际作战状态。入口创建设置、键盘和视角输入实例，注入各自所需的状态与动作回调，并在每帧把当前值与对象引用交给表现层。`nextCombatStep`、`update`、`updateStep` 负责碰撞预测、战斗事件编排和每步提交。
 
 暂停与死亡战报共用 `#overlay-dialog`，其阅读起点由入口的 `pause(dead=false)` 负责。只有通过既有状态守卫的成功转换，在标题、战报、按钮和可见性更新完毕后，将 `scrollTop` / `scrollLeft` 清零，再以 `focus({preventScroll:true})` 聚焦 `#overlay-title`。标题的 `tabindex="-1"` 允许程序聚焦并保持普通 Tab 顺序；拒绝的重复调用保留当前阅读位置与焦点。从详情回到先前暂停的作战仍走同一转换，不新增通用弹窗框架或键盘策略。
 
@@ -33,6 +34,10 @@ flowchart TD
 平台层 `createPreferences({lookup, storage, reducedMotion, onChange})` 负责两个入口的灵敏度、震屏控件、数值规范化和持久化。`storage` 是惰性提供函数，读取或写入失败时仍可使用当前设置；实例独立，初始化不写存储。`onChange` 更新入口实时倍率，输入处理不反复查询 DOM。
 
 `createKeyboardInput({getState,actions,hold,release})` 返回 `keydown` / `keyup`，负责键盘快捷键路由、原生控件让行、重复按键和默认行为策略。`actions` 提供 `details()`、`escape()`、`upgrade(index)`、`dodge()`、`skill()`、`overdrive()`、`tactical()`、`reload()`；升级索引为 0–2。模块不导入浏览器全局、存储、规则或表现层，不自行注册监听器或保存战斗状态。每次事件读取当前状态，动作结束后再次确认作战状态才记录按住；keyup 无条件释放键盘来源。入口保留动作实现和来源合并，释放键盘不会取消仍按住的触屏方向。非作战界面的移动键保持原生滚动；Tab 仅在作战和详情中切换详情，其余四种状态保持焦点导航。
+
+`createLookInput({canvas,getState,isPointerLocked,getSensitivity,readAngles,writeAngles})` 持有当前边缘坐标和单个触屏手指。入口负责注册返回的 `mousemove`、`touchstart`、`touchmove`、`touchend`，将 `touchcancel` 接到同一个释放方法。事件使用实时灵敏度，`writeAngles(angles,{centerAim})` 只修改当前玩家的两个角度，接受鼠标事件时一并居中准心。`clearEdge()` 只清除边缘坐标，`clear()` 同时清除触屏手势。适配器由注入回调读取状态，无需浏览器全局或时钟。
+
+`previewAngles(angles,dt,{width,height})` 根据本次传入的 CSS 视口计算 48 像素边带。未锁定时，有效边缘位置可持续转向，小视口两侧边带重叠时优先匹配左侧和上侧。投影返回新角度，输入和手势原点均可供下一次预测继续使用。`lookStep(dt)` 将投影合入玩家副本，`nextCombatStep` 用它预测移动与接触，`updateStep` 在同一个战斗步骤提交角度。
 
 服务端只负责本地静态文件：`server.cjs` 读取端口并监听，`createStaticServer({root})` 返回尚未监听的 HTTP server，路径解析器解码并限制访问根目录。`asset-validators.cjs` 只提供纯函数 `assetEntityTag(metadata)` 和 `matchesIfNoneMatch(header,currentTag)`，没有导入、缓存或监听器；静态服务保留响应决策、文件描述符和清理的所有权。浏览器模块不导入服务端，服务端不导入浏览器代码。新增平台与表现模块不反向导入组合入口；平台层不依赖规则或表现层，表现层不依赖平台层，平铺辅助模块不反向依赖新增层。
 
@@ -48,6 +53,7 @@ flowchart TD
 | `dist/game.js` | 组合入口、状态、动作、输入监听器与来源合并、音效、事件推进与帧循环 |
 | `dist/platform/preferences.js` | 灵敏度与震屏实例、控件同步、容错持久化 |
 | `dist/platform/keyboard.js` | 注入依赖的键盘路由、原生控件与弹层导航、重复按键和默认行为策略 |
+| `dist/platform/look.js` | 即时鼠标与单指触屏视角、边缘坐标、只读角度投影 |
 | `dist/presentation/projection.js` | 相机变换、屏幕投影、近裁面裁剪 |
 | `dist/presentation/world.js` | 世界绘制、深度排序及场景/实体/特效组合 |
 | `dist/presentation/weapon.js` | 第一人称步枪、相位刃和连段绘制 |
@@ -107,6 +113,8 @@ flowchart TD
 原有作战回归保留共享运行时对入口闭包的访问，继续验证两角色、六战区、事件次序、连续碰撞、暂停冻结、波次强化与重开清理。设置使用原生 import 测试实例独立、存储异常、减少动态效果和双入口同步。表现层使用原生 import、冻结画面对象和记录 Canvas 指令验证投影、裁剪、深度顺序及没有 DOM/随机数副作用；六战区 × 双角色及暂停/菜单共 14 组绘制特征将浮点数归一到百万分之一，以容纳跨平台三角函数末位差异。
 
 键盘适配器在无浏览器全局的 Node 中原生导入，独立验证八类动作、控件让行、重复按键、动态状态、无条件释放与实例隔离；共享运行时验证死亡/强化 Tab、非作战方向键和真实强化卡的数字键选择。VM 节点提供普通 `click()` 激活与 `focus(options)` 更新 `document.activeElement` 的行为，记录焦点选项及滚动偏移，导入仍限于入口声明的具名绑定。暂停/战报回归覆盖双轴滚动复位、更新完成后聚焦标题、重复调用保留阅读位置、详情返回和回菜单重新部署。既有失焦、混合输入、闪避、战术终端与精准换弹断言继续保留；原生焦点顺序、实际滚动和标题可见性由浏览器另行验证。
+
+视角适配器通过 Node 原生导入验证鼠标与触屏倍率、俯仰限幅、实时灵敏度、目标过滤、有效边缘坐标与原始鼠标位移、锁定抑制、手势归属和实例隔离。数值投影覆盖边带界线、越界饱和、视口变化、零尺寸及重叠边带，并验证重复预测后同一步投影结果一致。VM 通过入口已注册的事件验证重开、失焦、页面隐藏、粗指针锁定分支和触屏监听器选项。战斗回归比较重复预测与直接推进的角度和位置，并验证边缘转向触发斩弹后跑完一帧且只发放一次奖励。
 
 静态服务使用临时根目录、真实 HTTP、文件与 symlink 覆盖状态码、GET/HEAD、路径限制、流中断及启动生命周期。验证器纯测试覆盖五项元数据、弱比较、完整字段语法及畸形后缀；真实 HTTP 覆盖稳定标签、强弱与列表再验证、空文件、304 头部、条件请求错误优先级和描述符关闭。转发真实 IO 的描述符包装只控制 stat 的毫秒值，验证相同长度内容改写及 mtime / ctime 分别失效，不依赖等待或平台时间戳精度；304 包装确认没有创建读取流。模块检查使用临时嵌套模块验证缺失文件、错误具名绑定/重导出、循环、层边界与不支持语法；检查命令还用独立进程验证嵌套语法失败的退出码和诊断。实际非入口浏览器模块全部在没有浏览器全局对象的 Node 进程中原生导入。
 

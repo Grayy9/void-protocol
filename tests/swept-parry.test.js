@@ -89,12 +89,19 @@ test('an early parry after cover clears heals before a later lethal bombardment'
  assert.ok(Math.abs(frame.run('hp')-fine.run('hp'))<1e-8);
 });
 
-test('edge-look pitching into the guard also advances a complete frame',()=>{
- const {run}=bladeRun('edgeLook={x:W/2,y:0};bolts=[{x:0,z:2,y:3.21,vx:0,vz:0,life:3}]');
+test('edge-look pitching into the guard completes the frame and awards one parry',()=>{
+ const {run,events,nodes}=bladeRun('hp=80;stats.parryheal=.7;stats.parrycharge=.2;skillCD=3;bolts=[{x:0,z:2,y:3.21,vx:0,vz:0,life:3}]');
+ events.mousemove({movementX:0,movementY:0,clientX:640,clientY:0,target:nodes.world});
  let remaining=1/60,steps=0;
  while(remaining>1e-9&&steps++<100){const step=run(`nextCombatStep(${remaining})`);run(`updateStep(${step})`);remaining-=step}
  assert.ok(remaining<1e-9,`${remaining}s still unprocessed`);
  assert.equal(run('report.parries'),1);
+ assert.ok(Math.abs(run('player.pitch')-1.3/60)<1e-8);
+ run('advanceFrame(1/60)');
+ assert.equal(run('report.parries'),1);
+ assert.equal(run('bolts.length'),0);
+ assert.ok(Math.abs(run('hp')-80.7)<1e-9);
+ assert.ok(Math.abs(run('skillCD')-(3-.2-2/60))<1e-8);
 });
 
 test('a blade cannot parry a rear or high bolt just because its path touches the player',()=>{

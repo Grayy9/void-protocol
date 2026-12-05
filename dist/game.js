@@ -23,6 +23,7 @@ import {countActiveThreatWarnings} from './threat-pacing.js';
 import {playerMovement} from './movement.js';
 import {createPreferences} from './platform/preferences.js';
 import {createKeyboardInput} from './platform/keyboard.js';
+import {createLookInput} from './platform/look.js';
 const nodeCache=new Map();const $=id=>{if(!nodeCache.has(id))nodeCache.set(id,document.getElementById(id));return nodeCache.get(id)},canvas=$('world'),ctx=canvas.getContext('2d',{alpha:false}),radar=$('radar').getContext('2d');
 let W=innerWidth,H=innerHeight,dpr=Math.min(devicePixelRatio,1.5,Math.sqrt(2400000/(W*H))),focal=H*.85;
 function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio,1.5,Math.sqrt(2400000/(W*H)));canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);focal=H*.85}addEventListener('resize',resize);resize();
@@ -234,7 +235,7 @@ function renderSectorEvent(){
 }
 
 let infoClock=0,radarClock=0;function renderCombatInfo(){renderAwareness();sync();renderOverdriveHud();$('skill-button').textContent='Q '+(role==='blade'?'刃波':'过载射击')+(skillCD>0?' '+skillCD.toFixed(1)+'s':' 就绪');const groups=threatGroups(enemies,player,Math.atan(W/(2*focal)));$('threats').textContent=groups.map(g=>(g.direction==='左侧'?'← ':g.direction==='右侧'?'→ ':'↓ ')+g.direction+' '+g.count+' 个蓄力 · '+g.names.join(' / ')+' '+Math.max(0,g.time).toFixed(1)+'s').join('   ');$('combat-feedback').textContent=feedback.map(f=>f.message).join(' · ');if(role==='blade'){const ray=aimRay(.5,.5,W,H,H*.85,player.yaw,player.pitch);hookInfo=dodgeState.remaining>0?{state:'cooldown',label:'相位闪避中 · 暂不可挂钩'}:hookPreview(player,ray,covers,stats.hookRange,hookCD,!!grapple);$('hook-preview').hidden=false;$('hook-preview').textContent=hookInfo.label;$('hook-preview').setAttribute('data-state',hookInfo.state)}else{$('hook-preview').hidden=true;hookInfo=null}}
-function openDetails(){if(state!=='playing'&&state!=='paused')return;edgeLook=null;detailsReturn=state;state='details';renderDodgeHud();renderShieldHud();clearCombatInput();document.exitPointerLock?.();$('overlay').hidden=true;$('touch').hidden=true;$('details').hidden=false;const attrs=$('detail-attributes');attrs.replaceChildren();for(const [label,value] of attributeRows(stats,role)){const item=document.createElement('div');item.textContent=label+'  '+value;attrs.append(item)}const list=$('detail-buffs');list.replaceChildren();for(const b of buffs){const count=stats.chosen.filter(id=>id===b.id).length,item=document.createElement('div');item.className='detail-buff'+(count?' acquired':'');item.textContent=b.name+' '+(count?roman(count):'未获得')+(b.role&&b.role!==role?' · 其他角色专属':'')+' — '+buffDescription(b,role)+(b.max?'（最多 '+b.max+' 层）':'');list.append(item)}$('detail-perf').textContent='平均帧间隔 '+(report.frames?report.frameTotal/report.frames:0).toFixed(1)+'ms · 峰值弹丸 '+report.peakBolts+' · 本局伤害 '+Math.round(report.damage)}
+function openDetails(){if(state!=='playing'&&state!=='paused')return;lookInput.clearEdge();detailsReturn=state;state='details';renderDodgeHud();renderShieldHud();clearCombatInput();document.exitPointerLock?.();$('overlay').hidden=true;$('touch').hidden=true;$('details').hidden=false;const attrs=$('detail-attributes');attrs.replaceChildren();for(const [label,value] of attributeRows(stats,role)){const item=document.createElement('div');item.textContent=label+'  '+value;attrs.append(item)}const list=$('detail-buffs');list.replaceChildren();for(const b of buffs){const count=stats.chosen.filter(id=>id===b.id).length,item=document.createElement('div');item.className='detail-buff'+(count?' acquired':'');item.textContent=b.name+' '+(count?roman(count):'未获得')+(b.role&&b.role!==role?' · 其他角色专属':'')+' — '+buffDescription(b,role)+(b.max?'（最多 '+b.max+' 层）':'');list.append(item)}$('detail-perf').textContent='平均帧间隔 '+(report.frames?report.frameTotal/report.frames:0).toFixed(1)+'ms · 峰值弹丸 '+report.peakBolts+' · 本局伤害 '+Math.round(report.damage)}
 function closeDetails(){if(state!=='details')return;$('details').hidden=true;state='playing';last=performance.now();renderDodgeHud();if(detailsReturn==='paused'){pause();return}$('touch').hidden=!matchMedia('(pointer:coarse)').matches;lock()}
 $('details-button').onclick=openDetails;$('details-close').onclick=closeDetails;
 function renderReport(){const names={drone:'无人机',grunt:'普通兵',elite:'精英',weaver:'织盾者',mini:'小头目',boss:'首领'};$('run-report').hidden=false;$('report-summary').textContent=roles[role].name+' · 第 '+wave+' 波 · '+Math.floor(gameTime)+' 秒';$('report-stats').textContent='造成伤害 '+Math.round(report.damage)+' · 承受伤害 '+Math.round(report.taken)+' · 暴击 '+report.crits+' · 技能 '+report.skills+' · 斩弹 '+report.parries+' · 护盾吸收 '+Math.round(report.absorbed)+' · 闪避 '+report.dodges+' · 反击 '+report.counterattacks+' · 引爆 '+report.detonations+' · 净弹 '+report.pulseClears;$('report-kills').textContent=Object.entries(report.kills).map(([k,v])=>names[k]+' '+v).join(' / ');$('report-source').textContent='致命来源：'+report.lastSource+'；累计受伤：'+(Object.entries(report.sources).map(([k,v])=>k+' '+Math.round(v)).join(' / ')||'无');$('report-buffs').textContent='本局强化：'+(buffs.filter(b=>stats.chosen.includes(b.id)).map(b=>b.name+' '+roman(stats.chosen.filter(id=>id===b.id).length)).join(' / ')||'无');$('report-waves').textContent='到达波次：'+report.waves.map(w=>'第'+w.wave+'波 '+w.time+'s').join(' / ')}
@@ -303,17 +304,25 @@ function spawnWave(){clearReload();clearDodge(dodgeState);dodgeWindow=null;clear
 let upgradeWave=-1,rerollUsed=false,currentOffers=[];
 function renderBuffOptions(exclude=[]){currentOffers=offerBuffs(buffRandom,role,stats,exclude);const container=$('buff-options');container.replaceChildren();for(const buff of currentOffers){const button=document.createElement('button');button.className='buff-card';button.innerHTML='<small>'+buff.category+' / '+roman(stats.chosen.filter(id=>id===buff.id).length+1)+(buff.max?' · '+roman(buff.max)+' 上限':'')+'</small><h3>'+buff.name+'</h3><p>'+buffDescription(buff,role)+'</p><strong class="buff-preview">'+buffPreview(stats,buff.id,role)+'</strong><strong class="buff-select">选择强化</strong>';button.onclick=()=>{if(state!=='upgrade')return;applyBuff(stats,buff.id);if(buff.id==='health')hp=Math.min(stats.maxHp,hp+40);$('upgrade').hidden=true;state='playing';last=performance.now();spawnWave();sync();lock()};container.append(button)}$('reroll-buffs').disabled=rerollUsed;$('reroll-status').textContent=rerollUsed?'本波免费刷新已使用':'本波可免费刷新 1 次'}
 function rerollUpgrades(){if(state!=='upgrade'||rerollUsed)return;rerollUsed=true;renderBuffOptions(currentOffers.map(b=>b.id));}
-function showUpgrades(){clearAwareness();edgeLook=null;state='upgrade';renderDodgeHud();renderShieldHud();clearCombatInput();document.exitPointerLock?.();$('touch').hidden=true;$('upgrade').hidden=false;$('upgrade-wave').textContent='第 '+wave+' 波已清除 · 下一波：'+(waveTypes(wave+1).includes('boss')?'首领来袭':waveTypes(wave+1).includes('mini')?'小头目来袭':'常规入侵')+' · '+waveTypes(wave+1).length+' 个目标 · '+(sectorForWave(wave+1,selectedSector).id!==battlefield.sector.id?'战区转移：'+sectorForWave(wave+1,selectedSector).name+' · 返回安全入口 · ':'')+'整备：恢复 20 生命、补充备弹、重置技能冷却';if(upgradeWave!==wave){upgradeWave=wave;rerollUsed=false}renderBuffOptions();}
+function showUpgrades(){clearAwareness();lookInput.clearEdge();state='upgrade';renderDodgeHud();renderShieldHud();clearCombatInput();document.exitPointerLock?.();$('touch').hidden=true;$('upgrade').hidden=false;$('upgrade-wave').textContent='第 '+wave+' 波已清除 · 下一波：'+(waveTypes(wave+1).includes('boss')?'首领来袭':waveTypes(wave+1).includes('mini')?'小头目来袭':'常规入侵')+' · '+waveTypes(wave+1).length+' 个目标 · '+(sectorForWave(wave+1,selectedSector).id!==battlefield.sector.id?'战区转移：'+sectorForWave(wave+1,selectedSector).name+' · 返回安全入口 · ':'')+'整备：恢复 20 生命、补充备弹、重置技能冷却';if(upgradeWave!==wave){upgradeWave=wave;rerollUsed=false}renderBuffOptions();}
 $('reroll-buffs').onclick=rerollUpgrades;
 
-let edgeLook=null,touchPos=null;
+const lookInput=createLookInput({
+ canvas,getState:()=>state,isPointerLocked:()=>Boolean(document.pointerLockElement),
+ getSensitivity:()=>lookSensitivity,
+ readAngles:()=>({yaw:player.yaw,pitch:player.pitch}),
+ writeAngles({yaw,pitch},{centerAim}){
+  player.yaw=yaw;player.pitch=pitch;
+  if(centerAim)aim={x:.5,y:.5};
+ },
+});
 const touchHolds=new Map();
 const keyboardHolds=new Set();
 let mouseShooting=false;
 function syncMovementKey(code){keys[code]=keyboardHolds.has(code)||[...touchHolds.keys()].some(button=>button.dataset.key===code)}
 function syncShooting(){shooting=mouseShooting||touchHolds.has($('touchFire'))}
 function clearCombatInput(){
- keys={};keyboardHolds.clear();mouseShooting=false;shooting=false;aiming=false;edgeLook=null;touchPos=null;
+ keys={};keyboardHolds.clear();mouseShooting=false;shooting=false;aiming=false;lookInput.clear();
  const held=[...touchHolds];touchHolds.clear();
  for(const [button,id] of held)if(button.hasPointerCapture?.(id))button.releasePointerCapture(id);
 }
@@ -325,9 +334,9 @@ function bindTouchHold(button,press,release){
  const end=e=>{if(touchHolds.get(button)!==e.pointerId)return;touchHolds.delete(button);release()};
  button.onpointerup=button.onpointercancel=button.onlostpointercapture=end;
 }
-function lock(){edgeLook=null;if(matchMedia('(pointer:coarse)').matches)return;try{const result=canvas.requestPointerLock?.();result?.catch(()=>notify('鼠标移动直接转向 · 画面边缘可持续转向',4))}catch{notify('鼠标移动直接转向',3)}}
+function lock(){lookInput.clearEdge();if(matchMedia('(pointer:coarse)').matches)return;try{const result=canvas.requestPointerLock?.();result?.catch(()=>notify('鼠标移动直接转向 · 画面边缘可持续转向',4))}catch{notify('鼠标移动直接转向',3)}}
 function start(){upgradeWave=-1;rerollUsed=false;currentOffers=[];clearReload();clearDodge(dodgeState);dodgeWindow=null;clearOverdrive(overdriveState);clearAwareness();infoClock=0;radarClock=0;attackFx=[];buffSeed=(Math.random()*4294967296)>>>0;skillCD=0;bladeSwing=null;comboStage=-1;comboGap=99;report=newReport();feedback=[];hookInfo=null;$('details').hidden=true;$('run-report').hidden=true;role=selectedRole;$('control-help').textContent=roles[role].hint+' · 空格 闪避 · E 连杀超载 · F 战术终端 · Tab 强化详情';slashTime=0;hookCD=0;grapple=null;shield=0;shieldTime=0;attackCursor=0;$('touchReload').textContent=role==='blade'?'挂钩':'换弹';$('touchFire').textContent=role==='blade'?'挥砍':'开火';huntContract=null;tacticalEvent=null;state='playing';last=performance.now();stats=freshStats();aim={x:.5,y:.5};$('upgrade').hidden=true;hp=100;ammo=30;reserve=120;kills=0;wave=0;gameTime=0;reloading=0;shotCD=0;waveTimer=0;hitFlash=0;bolts=[];sparks=[];beams=[];loot=[];clearCombatInput();recoil=0;shake=0;hitMark=0;player={x:0,z:-11,yaw:0,pitch:0};$('menu').hidden=true;$('sector-card').hidden=true;$('help').hidden=true;$('overlay').hidden=true;$('hud').hidden=false;$('touch').hidden=!matchMedia('(pointer:coarse)').matches;document.body.classList.add('playing');$('connection').textContent='作战中';renderOverdriveHud();spawnWave();lock();tone(180,.4,'sine',.05,600)}
-function pause(dead=false){edgeLook=null;if(state!=='playing')return;$('run-report').hidden=!dead;if(dead){renderReport();clearOverdrive(overdriveState);clearDodge(dodgeState)}state=dead?'dead':'paused';renderDodgeHud();renderShieldHud();renderOverdriveHud();clearCombatInput();document.exitPointerLock?.();$('overlay').hidden=false;$('overlay-title').textContent=dead?'信号丢失':'作战暂停';$('overlay-info').textContent=dead?`坚持 ${Math.floor(gameTime)} 秒 · 击杀 ${kills} · 抵达第 ${wave} 波`:'作战暂停。相位闪避规避命中后，3 秒内下一次主攻击伤害 +50%；Q 不消耗反击。';$('resume').hidden=dead;$('touch').hidden=true;$('overlay-dialog').scrollTop=0;$('overlay-dialog').scrollLeft=0;$('overlay-title').focus({preventScroll:true})}
+function pause(dead=false){lookInput.clearEdge();if(state!=='playing')return;$('run-report').hidden=!dead;if(dead){renderReport();clearOverdrive(overdriveState);clearDodge(dodgeState)}state=dead?'dead':'paused';renderDodgeHud();renderShieldHud();renderOverdriveHud();clearCombatInput();document.exitPointerLock?.();$('overlay').hidden=false;$('overlay-title').textContent=dead?'信号丢失':'作战暂停';$('overlay-info').textContent=dead?`坚持 ${Math.floor(gameTime)} 秒 · 击杀 ${kills} · 抵达第 ${wave} 波`:'作战暂停。相位闪避规避命中后，3 秒内下一次主攻击伤害 +50%；Q 不消耗反击。';$('resume').hidden=dead;$('touch').hidden=true;$('overlay-dialog').scrollTop=0;$('overlay-dialog').scrollLeft=0;$('overlay-title').focus({preventScroll:true})}
 function resume(){if(state!=='paused')return;state='playing';last=performance.now();renderDodgeHud();renderOverdriveHud();$('overlay').hidden=true;$('touch').hidden=!matchMedia('(pointer:coarse)').matches;lock()}
 function suspendRun(){clearCombatInput();if(state==='details'&&detailsReturn==='playing')detailsReturn='paused';else pause()}
 function clearReload(){reloading=0;reloadDuration=0;reloadAttempted=false}
@@ -409,34 +418,18 @@ const keyboardInput=createKeyboardInput({
  release:code=>{keyboardHolds.delete(code);syncMovementKey(code)},
 });
 addEventListener('keydown',keyboardInput.keydown);addEventListener('keyup',keyboardInput.keyup);addEventListener('blur',suspendRun);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendRun()});document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='playing'&&!matchMedia('(pointer:coarse)').matches)pause()});
-canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('mousedown',e=>{if(state!=='playing')return;if(!document.pointerLockElement&&e.button===0)lock();if(e.button===0){mouseShooting=true;syncShooting();fire()}if(e.button===2){if(role==='blade')launchHook();else aiming=true}});addEventListener('mouseup',e=>{if(e.button===0){mouseShooting=false;syncShooting()}if(e.button===2)aiming=false});addEventListener('mousemove',e=>{if(state!=='playing')return;if(!document.pointerLockElement&&e.target&&e.target!==canvas){edgeLook=null;return}if(!document.pointerLockElement&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY))edgeLook={x:e.clientX,y:e.clientY};else edgeLook=null;player.yaw+=e.movementX*.0024*lookSensitivity;player.pitch=Math.max(-.8,Math.min(.8,player.pitch-e.movementY*.002*lookSensitivity));aim={x:.5,y:.5}});
-canvas.addEventListener('mouseleave',()=>{mouseShooting=false;syncShooting();aiming=false;edgeLook=null});document.addEventListener('pointerlockerror',()=>{if(state==='playing')notify('边缘转向已启用：将鼠标停在画面边缘可持续转向 · 点击战场重试鼠标锁定',5)});
-canvas.addEventListener('touchstart',e=>{
- if(state!=='playing'||touchPos)return;
- const t=e.changedTouches[0];if(t)touchPos={id:t.identifier,x:t.clientX,y:t.clientY};
-},{passive:true});
-canvas.addEventListener('touchmove',e=>{
- if(!touchPos||state!=='playing')return;
- const t=[...e.changedTouches].find(t=>t.identifier===touchPos.id);if(!t)return;
- player.yaw+=(t.clientX-touchPos.x)*.006*lookSensitivity;
- player.pitch=Math.max(-.8,Math.min(.8,player.pitch-(t.clientY-touchPos.y)*.004*lookSensitivity));
- touchPos.x=t.clientX;touchPos.y=t.clientY;e.preventDefault();
-},{passive:false});
-function releaseLookTouch(e){if(touchPos&&[...e.changedTouches].some(t=>t.identifier===touchPos.id))touchPos=null}
-canvas.addEventListener('touchend',releaseLookTouch);canvas.addEventListener('touchcancel',releaseLookTouch);
+canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('mousedown',e=>{if(state!=='playing')return;if(!document.pointerLockElement&&e.button===0)lock();if(e.button===0){mouseShooting=true;syncShooting();fire()}if(e.button===2){if(role==='blade')launchHook();else aiming=true}});addEventListener('mouseup',e=>{if(e.button===0){mouseShooting=false;syncShooting()}if(e.button===2)aiming=false});addEventListener('mousemove',lookInput.mousemove);
+canvas.addEventListener('mouseleave',()=>{mouseShooting=false;syncShooting();aiming=false;lookInput.clearEdge()});document.addEventListener('pointerlockerror',()=>{if(state==='playing')notify('边缘转向已启用：将鼠标停在画面边缘可持续转向 · 点击战场重试鼠标锁定',5)});
+canvas.addEventListener('touchstart',lookInput.touchstart,{passive:true});
+canvas.addEventListener('touchmove',lookInput.touchmove,{passive:false});
+canvas.addEventListener('touchend',lookInput.touchend);canvas.addEventListener('touchcancel',lookInput.touchend);
 document.querySelectorAll('[data-key]').forEach(b=>bindTouchHold(b,()=>syncMovementKey(b.dataset.key),()=>syncMovementKey(b.dataset.key)));
 $('reload-action').onclick=doReload;$('touchReload').onclick=()=>role==='blade'?launchHook():doReload();
 bindTouchHold($('touchFire'),()=>{syncShooting();fire()},syncShooting);
 // Stop at combat event boundaries so releases, contacts, timers and pulses agree
 // even when a frame contains several of them. New projectiles start at release time.
 function lookStep(dt){
- const next={...player};
- if(edgeLook&&!document.pointerLockElement){
-  const edge=(v,size)=>v<48?-Math.min(1,(48-v)/48):v>size-48?Math.min(1,(v-size+48)/48):0;
-  next.yaw+=edge(edgeLook.x,W)*dt*1.8*lookSensitivity;
-  next.pitch=Math.max(-.8,Math.min(.8,next.pitch-edge(edgeLook.y,H)*dt*1.3*lookSensitivity));
- }
- return next;
+ return {...player,...lookInput.previewAngles(player,dt,{width:W,height:H})};
 }
 function chargeStep(enemy,playerTo,dt,playerFrom=playerTo){
  const pull=pullFromSectorEvent(sectorEvent,enemy,dt,covers);
