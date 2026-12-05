@@ -1,3 +1,7 @@
+import {sweepMovingCircle} from './combat.js';
+
+export function lootContact(item,from,to){return sweepMovingCircle(item.x,item.z,item.x,item.z,from,to,1.35)}
+
 export const lootTypes={
   repair:{id:'repair',name:'修复凝胶',short:'修复',color:'#93ffe6',description:'恢复 18 点生命'},
   coolant:{id:'coolant',name:'冷却芯',short:'冷却',color:'#8ecbff',description:'减少技能冷却，并补充武器能量'},

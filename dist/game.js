@@ -12,7 +12,8 @@ import {planAttack,releaseAttack,advanceCharge,attackOrder} from './attacks.js';
 import {renderBuffHud,roman} from './buff-hud.js';
 import {freshStats,applyBuff,offerBuffs,buffPreview,skillProfile,waveTypes,enemyStats,buffs,buffDescription} from './progression.js';
 import {blocked,rayBox,hasSight,targetOnRay,reload,aimRay,weakpointHit,sweepMovingCircle,LASER_RANGE} from './combat.js';
-import {lootTypes,chooseLoot,lootEffect} from './loot.js';
+import {lootTypes,chooseLoot,lootEffect,lootContact} from './loot.js';
+import {forecastCombatStep} from './combat-step.js';
 import {createHuntContract,advanceHuntContract,completeHuntContract} from './hunt.js';
 import {createOverdrive,registerOverdriveKill,advanceOverdrive,activateOverdrive,clearOverdrive,overdriveIntervalScale} from './overdrive.js';
 import {createTacticalEvent,beginTacticalEvent,advanceTacticalEvent,tacticalDistance,tacticalLabel} from './tactical.js';
@@ -210,7 +211,6 @@ function grantHuntReward(enemy){
  renderHuntObjective(true);
 }
 function spawnLoot(enemy){const kind=chooseLoot(lootRandom,enemy.type);if(!kind)return;loot.push({kind,x:enemy.x,z:enemy.z,phase:lootRandom()*Math.PI*2,life:14});if(loot.length>8)loot.shift()}
-function lootContact(item,from,to){return sweepMovingCircle(item.x,item.z,item.x,item.z,from,to,1.35)}
 function collectLoot(dt,from=player){
  let changed=false;
  for(const item of loot){
@@ -443,59 +443,8 @@ function chargeStep(enemy,playerTo,dt,playerFrom=playerTo){
  return advanceCharge(enemy,playerTo,dt,covers,playerFrom,{x:pull.x-enemy.x,z:pull.z-enemy.z});
 }
 function nextCombatStep(dt){
- let step=dt;
- const boundary=seconds=>{if(Number.isFinite(seconds))step=Math.min(step,Math.max(1e-8,seconds))};
- const previewMovement=()=>{
-  while(true){
-   const motion=playerMovement(lookStep(step),keys,stats.speed,sectorEvent,covers,dodgeState,grapple,step);
-   const contact=Math.min(motion.wasDodging?motion.phaseTime:Infinity,motion.walkTime);
-   if(contact>=step||step<=1e-8)return motion;
-   boundary(contact);
-  }
- };
- if(shooting&&shotCD>0)boundary(shotCD);
- if(shooting&&reloading>0)boundary(reloading);
- if(dodgeState.remaining>0)boundary(dodgeState.remaining);
- if(role==='blade'&&slashTime>0)boundary(slashTime);
- // Attraction curves both paths; resolve its short active phase more finely.
- if(sectorEvent?.kind==='pull'&&sectorEvent.phase==='active')boundary(1/240);
- for(const tank of capacitors)if(tank.status==='arming')boundary(tank.remaining);if(sectorEvent)boundary(sectorEvent.remaining);
- boundary(nextRiftBoundary(wave,riftWarnings,riftTimer));
- previewMovement();
- for(const e of enemies){
-  if(e.hp<=0)continue;
-  if(e.attack)boundary(e.attack.remaining);
-  if(e.dash){
-   boundary(e.dash.remaining);
-   if(!e.dash.hit){
-    const motion=previewMovement(),charge=chargeStep(e,motion.player,step,player);
-    if(charge.hit)boundary(charge.contactTime);
-   }
-  }
- }
- if(tacticalEvent&&['available','charging'].includes(tacticalEvent.status)){
-  boundary(tacticalEvent.remaining);
-  const motion=previewMovement(),result=advanceTacticalEvent({...tacticalEvent},motion.player,step,player);
-  if(result.completed)boundary(result.completedAt);
- }
- for(const item of loot){
-  if(item.life<=0)continue;
-  boundary(item.life);const motion=previewMovement(),duration=step;
-  boundary(lootContact(item,player,motion.player)*duration);
- }
- for(const b of bolts){
-  if(b.life<=0)continue;
-  if(b.delay>0){boundary(b.delay);continue}
-  boundary(b.life);
-  const motion=previewMovement(),duration=step;
-  const velocity=b.homing&&b.life>4?steerRocket(b,motion.player,step):b,speed=Math.hypot(velocity.vx,velocity.vz);
-  boundary(sweepMovingCircle(b.x,b.z,b.x+velocity.vx*duration,b.z+velocity.vz*duration,player,motion.player)*duration);
-  if(role==='blade'&&slashTime>0)boundary(sweepSlash(player,motion.player,b,{x:b.x+velocity.vx*duration,z:b.z+velocity.vz*duration},covers,stats.slashRange)*duration);
-  if(speed>0){
-   for(const cover of covers)boundary(rayBox(b.x,b.z,velocity.vx/speed,velocity.vz/speed,cover)/speed);
-  }
- }
- return step;
+ return forecastCombatStep(dt,{player,role,shooting,shotCD,reloading,dodgeRemaining:dodgeState.remaining,slashTime,slashRange:stats.slashRange,sectorEvent,capacitors,riftBoundarySeconds:nextRiftBoundary(wave,riftWarnings,riftTimer),enemies,tacticalEvent,loot,bolts,covers},
+  seconds=>playerMovement(lookStep(seconds),keys,stats.speed,sectorEvent,covers,dodgeState,grapple,seconds),chargeStep);
 }
 function update(dt){
  if(state!=='playing'){updateStep(dt);return}

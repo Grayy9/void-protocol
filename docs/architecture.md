@@ -1,4 +1,4 @@
-# VOID PROTOCOL v1.5.7 架构
+# VOID PROTOCOL v1.5.8 架构
 
 项目是无第三方运行依赖的浏览器单人 Canvas 游戏。`dist/` 本身就是发布源文件，不需要打包或构建；Node.js 20 及以上用于本地静态服务、测试和检查工具。私人站点直接托管 `dist/`，无需 Node 服务。
 
@@ -13,6 +13,8 @@ flowchart TD
   Game --> Audio[platform/audio.js]
   Game --> World[presentation/world.js]
   Game --> Weapon[presentation/weapon.js]
+  Game --> Forecast[combat-step.js / 只读战斗步预测]
+  Forecast --> Rules[combat.js 等底层规则]
   Game --> Helpers[平铺规则、绘制与 HUD 辅助模块]
   World --> Projection[presentation/projection.js]
   World --> Helpers
@@ -24,7 +26,11 @@ flowchart TD
   Static -. HTTP 只读文件 .-> HTML
 ```
 
-`game.js` 是浏览器组合入口，拥有 DOM、输入监听器、键盘与触屏按钮的按住集合、Pointer Lock 请求及提示、失焦与页面生命周期、音效触发、帧循环、战斗时钟、菜单预览、震屏随机数以及实际作战状态。入口创建设置、键盘、视角输入和音效播放器实例，注入所需的回调，并在每帧把当前值与对象引用交给表现层。`nextCombatStep`、`update`、`updateStep` 负责碰撞预测、战斗事件编排和每步提交。
+`game.js` 是浏览器组合入口，拥有 DOM、输入监听器、键盘与触屏按钮的按住集合、Pointer Lock 请求及提示、失焦与页面生命周期、音效触发、帧循环、战斗时钟、菜单预览、震屏随机数以及实际作战状态。入口创建设置、键盘、视角输入和音效播放器实例，注入所需的回调，并在每帧把当前值与对象引用交给表现层。`nextCombatStep` 每次用当前数值与数组引用调用 `forecastCombatStep(maxSeconds,snapshot,projectMovement,projectCharge)`；`update`、`updateStep` 继续负责战斗事件编排和每步提交。
+
+`combat-step.js` 拥有只读事件候选、有限值与 `1e-8` 最小步长政策、接触分数到秒数的换算及移动收窄后的重算。snapshot 只借用本次同步查询的玩家、敌人、弹丸、资源、罐体、终端、环境与掩体对象，不缓存或写入。入口提供包含 `lookStep` 的 `playerMovement` 闭包与 `chargeStep` 投影，并通过 `nextRiftBoundary` 计算裂隙候选。查询依赖既有规则模块，不依赖平台、表现、DOM 或入口。终端预演只修改浅副本；同一弹丸的玩家与斩弹接触始终乘以该次原始轨迹时长。候选数组次序、活动吸引场 `1/240` 限步和追踪弹 `life>4` 转向条件保持原样，不增加普通攻击冷却或四秒阈值切片。
+
+`loot.js` 导出共享的 `lootContact(item,from,to)`，通过 `sweepMovingCircle` 使用原有 1.35 米拾取半径。预测与入口的实际收集使用同一函数；资源奖励和收集先于伤害的提交顺序仍由入口负责。
 
 `expansion.js` 的 `nextRiftBoundary(wave,warnings,cooldownSeconds)` 只查询裂隙事件的剩余时间。已有预警时取最早的有限爆炸时间，无预警时只在警报波次考虑下一轮倒计时。入口沿用战斗切片的有限值、最小步长及预算规则。帧跨过预警倒计时末尾时，有意增加一次切片，先提交到期时的位置，再由同一帧余量推进新预警。计时、锁定、HUD、声音和伤害仍由 `game.js` 按原顺序提交。这项对齐只覆盖裂隙的到期时刻。
 
@@ -58,6 +64,7 @@ flowchart TD
 | `dist/style.css` | 战场、HUD、暂停、强化与响应式样式 |
 | `dist/menu-entry.css` | 主菜单和进入战场区域样式 |
 | `dist/game.js` | 组合入口、状态、动作、输入监听器与来源合并、音效触发、事件推进与帧循环 |
+| `dist/combat-step.js` | 只读战斗切片预测、候选边界、移动重算与接触时间单位换算 |
 | `dist/platform/preferences.js` | 灵敏度与震屏实例、控件同步、容错持久化 |
 | `dist/platform/keyboard.js` | 注入依赖的键盘路由、原生控件与弹层导航、重复按键和默认行为策略 |
 | `dist/platform/look.js` | 即时鼠标与单指触屏视角、边缘坐标、只读角度投影 |
@@ -76,7 +83,7 @@ flowchart TD
 | `dist/movement.js` | 玩家步行、冲刺、贴边移动及位移预测 |
 | `dist/expansion.js` | 导弹转向、裂隙到期查询及爆炸规则、既有场景兼容重导出 |
 | `dist/v11.js` | 角色说明、战报、挂钩预览、威胁聚合与属性行 |
-| `dist/loot.js` | 掉落类型、概率选择和角色资源效果 |
+| `dist/loot.js` | 掉落类型、概率选择、角色资源效果与共享拾取接触规则 |
 | `dist/hunt.js` | 猎杀契约创建、时限与完成状态 |
 | `dist/overdrive.js` | 连杀积蓄、超载激活、时限与攻击间隔倍率 |
 | `dist/tactical.js` | 战术终端交互、范围、充能与奖励状态 |
@@ -117,6 +124,8 @@ flowchart TD
 提交前运行 `npm test`、`npm run check` 和 `git diff --check`。检查命令递归覆盖 `dist/`、`server/`、`scripts/` 中所有 JS/CJS/MJS 与根 `server.cjs`，验证全部浏览器模块（包括未被入口引用的文件）、具名绑定与重导出、循环、浏览器/服务端及新层边界，并检查首页本地 script/link 资源是否存在。工具不启动服务、不执行组合入口。
 
 ## 回归策略
+
+战斗切片模块在没有浏览器全局的 Node 中原生导入，使用实际移动、冲锋、终端、斩弹与圆形接触规则验证秒单位。原生用例覆盖零及小于 epsilon 的预算、逾期与非有限候选、持射和角色门槛、死亡跳过、延迟与零速弹丸、追踪弹原有四秒门槛、连续收窄及同轨迹多次接触的时长。掩体提前截断路径后，再检验终端、冲锋和弹丸的较短移动终点。冻结嵌套 snapshot 后重复查询，核对终端与全部借用对象未被修改；共享拾取测试独立验证 1.35 米边界、穿越比例和冻结输入。实际入口仍保留 `nextCombatStep`，已有包裹计数与收集、终端先修复后受击等回归保持原断言。
 
 原有作战回归保留共享运行时对入口闭包的访问，继续验证两角色、六战区、事件次序、连续碰撞、暂停冻结、波次强化与重开清理。设置使用原生 import 测试实例独立、存储异常、减少动态效果和双入口同步。表现层使用原生 import、冻结画面对象和记录 Canvas 指令验证投影、裁剪、深度顺序及没有 DOM/随机数副作用；六战区 × 双角色及暂停/菜单共 14 组绘制特征将浮点数归一到百万分之一，以容纳跨平台三角函数末位差异。
 
