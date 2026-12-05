@@ -58,14 +58,32 @@ test('a rejected resume during actual deployment stays handled and play can cont
  const audioRuntimeUrl=new URL('./audio-runtime.js',import.meta.url);
  const result=spawnSync(process.execPath,['--unhandled-rejections=strict','--input-type=module','-e',`
   import assert from 'node:assert/strict';
+  import {setImmediate} from 'node:timers/promises';
   import {gameRuntime} from ${JSON.stringify(gameRuntimeUrl.href)};
   import {RecordingAudioContext} from ${JSON.stringify(audioRuntimeUrl.href)};
+  let context;
   class AudioContext extends RecordingAudioContext {
+   constructor(){super();context=this}
    state='suspended';
    resume(){return Promise.reject(new Error('resume refused'))}
   }
-  const {run}=gameRuntime(undefined,undefined,{AudioContext});
+  const {run,events}=gameRuntime(undefined,undefined,{AudioContext});
   assert.equal(run('state'),'playing');
+  const [deploy]=context.oscillators;
+  const [deployEnvelope]=deploy.connections;
+  const [output]=deployEnvelope.connections;
+  await setImmediate();
+  context.resume=RecordingAudioContext.prototype.resume;
+  run('enemies=[];capacitors=[]');
+  events['canvas:mousedown']({button:0});
+  assert.equal(run('ammo'),29);
+  const [,rifle]=context.oscillators;
+  assert.deepEqual(rifle.starts,[2]);
+  const [rifleEnvelope]=rifle.connections;
+  assert.equal(deploy.connections.size,0);
+  assert.equal(deployEnvelope.connections.size,0);
+  assert.deepEqual([...rifleEnvelope.connections],[output]);
+  assert.deepEqual([...output.connections],[context.destination]);
  `],{encoding:'utf8'});
  assert.ifError(result.error);
  assert.equal(result.status,0,result.stderr);

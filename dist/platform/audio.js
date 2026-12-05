@@ -44,6 +44,13 @@ function playVoice(context,output,[frequency,duration,type,volume,end]){
  const cleanup=()=>{
   disconnect(oscillator);
   disconnect(envelope);
+  oscillator=undefined;
+  envelope=undefined;
+ };
+ const discard=()=>{
+  const voice=oscillator;
+  cleanup();
+  if(started){try{voice?.stop()}catch{}}
  };
  try{
   oscillator=context.createOscillator();
@@ -60,9 +67,9 @@ function playVoice(context,output,[frequency,duration,type,volume,end]){
   started=true;
   oscillator.stop(stopAt);
   oscillator.onended=cleanup;
+  return discard;
  }catch{
-  cleanup();
-  if(started){try{oscillator.stop()}catch{}}
+  discard();
  }
 }
 
@@ -77,9 +84,10 @@ export function createSoundPlayer({createContext}){
     output=undefined;
    }
    if(!context)context=createContext();
-   if(context.state==='suspended')Promise.resolve(context.resume()).catch(()=>{});
+   let discardVoice;
+   if(context.state==='suspended')Promise.resolve(context.resume()).catch(()=>discardVoice?.());
    output??=createOutput(context);
-   playVoice(context,output,cues[cue]);
+   discardVoice=playVoice(context,output,cues[cue]);
   }catch{}
  }
 

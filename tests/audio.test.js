@@ -306,7 +306,7 @@ test('a synchronous resume failure is isolated and retried at the next cue',()=>
  assert.deepEqual(context.oscillators[0].starts,[2]);
 });
 
-test('resume rejection is handled and a subsequent cue retries without replaying old cues',async()=>{
+test('resume rejection discards the failed cue before the next cue at the same audio time',async()=>{
  const {context,player}=soundPlayer();
  context.state='suspended';
  let attempts=0;
@@ -315,14 +315,51 @@ test('resume rejection is handled and a subsequent cue retries without replaying
   return RecordingAudioContext.prototype.resume.call(context);
  };
  player.play('deploy');
- assert.deepEqual(context.oscillators[0].starts,[2]);
+ const [deploy]=context.oscillators;
+ assert.deepEqual(deploy.starts,[2]);
+ const [deployEnvelope]=deploy.connections;
+ const [output]=deployEnvelope.connections;
  await setImmediate();
 
  assert.equal(player.enabled,true);
- context.currentTime=3;
  player.play('dodge');
  assert.equal(attempts,2);
- assert.deepEqual(context.oscillators.map(voice=>voice.starts),[[2],[3]]);
+ const [,dodge]=context.oscillators;
+ assert.deepEqual(dodge.starts,[2]);
+ assert.deepEqual(dodge.frequency.events,[['set',550,2],['ramp',180,2.12]]);
+ const [dodgeEnvelope]=dodge.connections;
+ assert.equal(deploy.connections.size,0);
+ assert.equal(deployEnvelope.connections.size,0);
+ assert.deepEqual([...dodgeEnvelope.connections],[output]);
+ assert.deepEqual([...output.connections],[context.destination]);
+});
+
+test('late rejection after mute and unmute cleans only its own voice',async()=>{
+ const {context,player}=soundPlayer();
+ let reject;
+ const resume=new Promise((resolve,fail)=>{reject=fail});
+ context.state='suspended';
+ context.resume=()=>resume;
+ player.play('deploy');
+ const [deploy]=context.oscillators;
+ const [deployEnvelope]=deploy.connections;
+ const [previousOutput]=deployEnvelope.connections;
+
+ player.setEnabled(false);
+ player.setEnabled(true);
+ context.state='running';
+ player.play('dodge');
+ const [,dodge]=context.oscillators;
+ const [dodgeEnvelope]=dodge.connections;
+ const [output]=dodgeEnvelope.connections;
+ reject(new Error('resume refused'));
+ await setImmediate();
+
+ assert.equal(deploy.connections.size,0);
+ assert.equal(deployEnvelope.connections.size,0);
+ assert.equal(previousOutput.connections.size,0);
+ assert.deepEqual([...dodgeEnvelope.connections],[output]);
+ assert.deepEqual([...output.connections],[context.destination]);
 });
 
 test('a pending resume schedules synchronously and does not replay after mute and unmute',async()=>{
