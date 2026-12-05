@@ -4,7 +4,7 @@ import {drawBattleRadar} from './radar.js';
 import {refractionSource,REFRACTION} from './refraction.js';
 import {sectors,createBattlefield} from './battlefields.js';
 import {createNavigator} from './navigation.js';
-import {sectorForWave,steerRocket,isRiftAlertWave,createRiftWarning,advanceRiftWarnings,riftBlastTargets} from './expansion.js';
+import {sectorForWave,steerRocket,isRiftAlertWave,nextRiftBoundary,createRiftWarning,advanceRiftWarnings,riftBlastTargets} from './expansion.js';
 import {REST_POSE,nextStage,comboGuidance,swingPose} from './combo.js';
 import {roles,newReport,hookPreview,threatGroups,attributeRows} from './v11.js';
 import {slashHits,sweepSlash,hookTarget,hookStep} from './blade.js';
@@ -460,7 +460,7 @@ function nextCombatStep(dt){
  // Attraction curves both paths; resolve its short active phase more finely.
  if(sectorEvent?.kind==='pull'&&sectorEvent.phase==='active')boundary(1/240);
  for(const tank of capacitors)if(tank.status==='arming')boundary(tank.remaining);if(sectorEvent)boundary(sectorEvent.remaining);
- for(const warning of riftWarnings)boundary(warning.remaining);
+ boundary(nextRiftBoundary(wave,riftWarnings,riftTimer));
  previewMovement();
  for(const e of enemies){
   if(e.hp<=0)continue;

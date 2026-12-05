@@ -1,11 +1,43 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as expansion from '../dist/expansion.js';
+import {nextRiftBoundary} from '../dist/expansion.js';
 
 test('rift alert waves start at wave four and recur every fourth wave',()=>{
   assert.equal(typeof expansion.isRiftAlertWave,'function');
   for(const wave of [4,8,12,20])assert.equal(expansion.isRiftAlertWave(wave),true);
   for(const wave of [0,1,3,5,7,9])assert.equal(expansion.isRiftAlertWave(wave),false);
+});
+
+test('the Rift boundary uses the cooldown only on an alert wave with no warning',()=>{
+  for(const wave of [4,8])assert.equal(nextRiftBoundary(wave,[],.005),.005);
+  for(const wave of [0,1,5])assert.equal(nextRiftBoundary(wave,[],.005),Infinity);
+  for(const cooldown of [Infinity,-Infinity,NaN])assert.equal(nextRiftBoundary(4,[],cooldown),Infinity);
+});
+
+test('the earliest finite active Rift warning takes precedence over the cooldown',()=>{
+  const warnings=Object.freeze([
+    Object.freeze({remaining:.125,target:Object.freeze({x:0,z:0})}),
+    Object.freeze({remaining:Infinity,target:Object.freeze({x:1,z:2})}),
+    Object.freeze({remaining:.025,target:Object.freeze({x:2,z:3})}),
+    Object.freeze({remaining:NaN,target:Object.freeze({x:3,z:4})})
+  ]);
+  for(const wave of [4,5]){
+    assert.equal(nextRiftBoundary(wave,warnings,.005),.025);
+    assert.equal(nextRiftBoundary(wave,warnings,.005),.025);
+  }
+});
+
+test('active Rift warnings with no finite expiry do not fall back to the cooldown',()=>{
+  const warnings=[{remaining:NaN},{remaining:Infinity},{remaining:-Infinity}];
+  assert.equal(nextRiftBoundary(4,warnings,.005),Infinity);
+});
+
+test('the Rift boundary preserves zero and negative seconds for the step selector',()=>{
+  for(const remaining of [0,-.005]){
+    assert.equal(nextRiftBoundary(8,[],remaining),remaining);
+    assert.equal(nextRiftBoundary(8,[{remaining}],.005),remaining);
+  }
 });
 
 test('a rift warning snapshots the player position for a readable dodge window',()=>{
