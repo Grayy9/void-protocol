@@ -6,7 +6,7 @@ import {advanceCharge} from '../dist/attacks.js';
 function crossingCharge(extra=''){
  const runtime=gameRuntime();
  runtime.run(`covers=[];capacitors=[];tacticalEvent=null;huntContract=null;sectorEvent=null;stats.dodge=0;
- player={x:0,z:-11,yaw:0,pitch:0};keys.KeyD=true;
+ player={x:0,z:-11,yaw:0,pitch:0};combatHolds.holdKey("KeyD");
  enemies=[{...enemyStats('elite',2),x:1.48,z:-11.2,maxHp:140,cool:999,phase:0,flash:0,
  dash:{dx:0,dz:1,remaining:.4,hit:false}}];${extra}`);
  return runtime;
@@ -67,7 +67,7 @@ test('a charge stops at cover before evaluating later player motion',()=>{
 });
 
 test('phase counter time is anchored to the actual simultaneous charge contact',()=>{
- const {run}=crossingCharge('keys={};activateDodge();enemies[0].x=0;enemies[0].z=-8;enemies[0].dash.dz=-1');
+ const {run}=crossingCharge('combatHolds.clear();activateDodge();enemies[0].x=0;enemies[0].z=-8;enemies[0].dash.dz=-1');
  run('update(.06)');
  assert.equal(run('hp'),100);
  assert.equal(run('report.dodges'),1);
@@ -75,7 +75,7 @@ test('phase counter time is anchored to the actual simultaneous charge contact',
 });
 
 test('a lethal charge resolves before a later capacitor pulse can kill its attacker',()=>{
- const {run}=crossingCharge(`keys={};hp=1;enemies[0].x=0;enemies[0].z=-13;
+ const {run}=crossingCharge(`combatHolds.clear();hp=1;enemies[0].x=0;enemies[0].z=-13;
  capacitors=[{type:'capacitor',x:0,z:-12,status:'arming',remaining:.035,damage:999,radius:6.5,color:'#a8f4ff'}]`);
  run('update(.04)');
  assert.equal(run('state'),'dead');
@@ -132,7 +132,7 @@ test('environment drift ends with the charge even when the requested step is lon
 });
 
 test('rift attraction and phase dodge use the combined closing speed for counter timing',()=>{
- const {run}=crossingCharge(`player={x:0,z:0,yaw:0,pitch:0};keys={};activateDodge();
+ const {run}=crossingCharge(`player={x:0,z:0,yaw:0,pitch:0};combatHolds.clear();activateDodge();
  sectorEvent=createSectorEvent('rift',2);sectorEvent.phase='active';sectorEvent.target={x:0,z:1.5};sectorEvent.remaining=3;
  enemies[0].x=0;enemies[0].z=3;enemies[0].dash.dz=-1`);
  run('update(.06)');

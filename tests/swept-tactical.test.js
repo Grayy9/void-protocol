@@ -6,7 +6,7 @@ import {createTacticalEvent,advanceTacticalEvent} from '../dist/tactical.js';
 function terminalRun(extra=''){
  const runtime=gameRuntime();runtime.run(`covers=[];sectorEvent=null;capacitors=[];bolts=[];loot=[];huntContract=null;stats.dodge=0;
  enemies=[{...enemyStats('grunt',1),x:20,z:40,hp:60,maxHp:60,cool:999,speed:0,phase:0,flash:0}];
- player={x:2.79,z:0,yaw:0,pitch:0};hp=50;keys.KeyD=true;
+ player={x:2.79,z:0,yaw:0,pitch:0};hp=50;combatHolds.holdKey("KeyD");
  tacticalEvent=createTacticalEvent(4,0,0);tacticalEvent.status='charging';tacticalEvent.progress=2.499;${extra}`);
  return runtime;
 }
@@ -25,13 +25,13 @@ test('terminal range exit gives the same reward at ordinary and fine frame durat
 });
 
 test('a terminal shield starts at completion and loses the rest of the frame duration',()=>{
- const {run}=terminalRun("keys.KeyD=false;player.x=0;tacticalEvent=createTacticalEvent(3,0,0);tacticalEvent.status='charging';tacticalEvent.progress=2.495");
+ const {run}=terminalRun("combatHolds.releaseKey('KeyD');player.x=0;tacticalEvent=createTacticalEvent(3,0,0);tacticalEvent.status='charging';tacticalEvent.progress=2.495");
  run('advanceFrame(1/60)');assert.equal(run('shield'),24);
  assert.ok(Math.abs(run('shieldTime')-(5-1/60+.005))<1e-7);
 });
 
 test('crossing into terminal range cannot retroactively complete before a lethal contact',()=>{
- const {run}=terminalRun(`player.x=2.82;keys.KeyD=false;keys.KeyA=true;hp=5;tacticalEvent.progress=2.495;
+ const {run}=terminalRun(`player.x=2.82;combatHolds.releaseKey("KeyD");combatHolds.holdKey("KeyA");hp=5;tacticalEvent.progress=2.495;
  bolts=[{x:2.82,y:1.5,z:-.788,vx:0,vz:23,life:3,damage:12}]`);
  // Range entry is .004s; at the .006s bolt contact only .002s was spent inside.
  run('advanceFrame(1/60)');assert.equal(run('state'),'dead');assert.equal(run('hp'),0);
@@ -52,7 +52,7 @@ test('terminal deadline clips the path before a late range entry',()=>{
 });
 
 test('an early terminal repair applies before a later otherwise-lethal projectile',()=>{
- const {run}=terminalRun(`keys.KeyD=false;player.x=0;hp=5;tacticalEvent.progress=2.499;
+ const {run}=terminalRun(`combatHolds.releaseKey("KeyD");player.x=0;hp=5;tacticalEvent.progress=2.499;
  bolts=[{x:0,y:1.5,z:-.788,vx:0,vz:23,life:3,damage:12}]`);
  run('advanceFrame(1/60)');assert.equal(run('state'),'playing');assert.equal(run('hp'),11);
  assert.equal(run('tacticalEvent.rewardClaimed'),true);
@@ -62,14 +62,14 @@ test('an early terminal repair applies before a later otherwise-lethal projectil
 test('hook and phase travel preserve early completion for both roles and all sectors',()=>{
  for(const role of ['rifle','blade'])for(const mode of ['walk','phase','hook'])for(const sector of ['dock','reactor','rift','ice','garden','ruins']){
   const {run}=terminalRun(`role='${role}';tacticalEvent.progress=2.4999;sectorEvent=createSectorEvent('${sector}',2);sectorEvent.remaining=99;
-  ${mode==='phase'?'activateDodge();':mode==='hook'?'keys.KeyD=false;grapple={x:10,z:0};':''}`);
+  ${mode==='phase'?'activateDodge();':mode==='hook'?'combatHolds.releaseKey("KeyD");grapple={x:10,z:0};':''}`);
   run('advanceFrame(1/60)');assert.equal(run('tacticalEvent.status'),'complete',role+' '+mode+' '+sector);
   assert.equal(run('hp'),68);assert.equal(run('tacticalEvent.rewardClaimed'),true);
  }
 });
 
 test('a hook can pass through terminal range and accrue only its time inside',()=>{
- const {run}=terminalRun("role='blade';keys.KeyD=false;player.x=-.2;grapple={x:10,z:0};tacticalEvent.radius=.15;tacticalEvent.progress=1");
+ const {run}=terminalRun("role='blade';combatHolds.releaseKey('KeyD');player.x=-.2;grapple={x:10,z:0};tacticalEvent.radius=.15;tacticalEvent.progress=1");
  run('advanceFrame(1/60)');
  // 0.3m at 24m/s is .0125s charging; .1m outside costs .0075 progress.
  assert.ok(Math.abs(run('tacticalEvent.progress')-1.005)<1e-9);

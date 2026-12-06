@@ -7,7 +7,7 @@ function crossingRun(extra=''){
  const runtime=gameRuntime();
  runtime.run(`covers=[];capacitors=[];tacticalEvent=null;huntContract=null;sectorEvent=null;
  enemies=[{...enemyStats('grunt',1),x:20,z:40,hp:60,maxHp:60,cool:99999,speed:0,phase:0,flash:0}];
- player={x:0,z:-11,yaw:0,pitch:0};keys.KeyD=true;
+ player={x:0,z:-11,yaw:0,pitch:0};combatHolds.holdKey("KeyD");
  bolts=[{x:.71,y:1.5,z:-11.2,vx:0,vz:26,life:3,damage:12,source:'狙击锁定'}];${extra}`);
  return runtime;
 }
@@ -55,15 +55,15 @@ test('walking into a stationary bolt consumes it while moving away from a near m
  into.run('advanceFrame(1/60)');
  assert.equal(into.run('hp'),88);
  assert.equal(into.run('bolts.length'),0);
- const away=crossingRun('keys.KeyD=false;keys.KeyA=true;bolts[0].x=.66;bolts[0].z=-11.2');
+ const away=crossingRun('combatHolds.releaseKey("KeyD");combatHolds.holdKey("KeyA");bolts[0].x=.66;bolts[0].z=-11.2');
  away.run('advanceFrame(1/60)');
  assert.equal(away.run('hp'),100);
 });
 
 test('both roles keep correct glancing misses while sprinting or slowed by the garden',()=>{
- for(const role of ['rifle','blade'])for(const effect of ['keys.ShiftLeft=true','sectorEvent=createSectorEvent("garden",2);sectorEvent.phase="active";sectorEvent.target={x:0,z:-11};sectorEvent.remaining=3']){
+ for(const role of ['rifle','blade'])for(const effect of ['combatHolds.holdKey("ShiftLeft")','sectorEvent=createSectorEvent("garden",2);sectorEvent.phase="active";sectorEvent.target={x:0,z:-11};sectorEvent.remaining=3']){
   const {run}=crossingRun(`role='${role}';${effect}`);
-  const speed=run('keys.ShiftLeft?8:2.9');
+  const speed=run('combatHolds.keys.ShiftLeft?8:2.9');
   // Pick a trajectory whose true closest approach is just outside the radius.
   const side=.65*Math.hypot(26,speed)/26+speed*.2/26+.003;
   run(`bolts[0].x=${side};advanceFrame(1/60)`);
@@ -79,7 +79,7 @@ test('cover still blocks a projectile before its moving-player contact',()=>{
 });
 
 test('a genuine dodge contact grants counter at the relative-motion contact time',()=>{
- const {run}=crossingRun('keys={};activateDodge();bolts[0]={x:0,z:-10.2,y:1.5,vx:0,vz:-20,life:3,damage:12}');
+ const {run}=crossingRun('combatHolds.clear();activateDodge();bolts[0]={x:0,z:-10.2,y:1.5,vx:0,vz:-20,life:3,damage:12}');
  run('update(.04)');
  assert.equal(run('hp'),100);
  assert.equal(run('report.dodges'),1);
@@ -88,7 +88,7 @@ test('a genuine dodge contact grants counter at the relative-motion contact time
 
 test('collision prediction cannot move the player, spend phase cooldown, or end a hook',()=>{
  for(const setup of ['activateDodge()','grapple={x:0,z:-10.9,anchor:[0,0,-10.9]}']){
-  const {run}=crossingRun('keys={};'+setup);
+  const {run}=crossingRun('combatHolds.clear();'+setup);
   const before=run('JSON.stringify({player,dodgeState,grapple})');
   run('nextCombatStep(.04)');
   assert.equal(run('JSON.stringify({player,dodgeState,grapple})'),before);

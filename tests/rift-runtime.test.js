@@ -12,7 +12,7 @@ function nearRiftExpiry(){
   runtime.run(`enemies=[];bolts=[];covers=[];loot=[];capacitors=[];
     huntContract=null;tacticalEvent=null;sectorEvent=null;
     wave=4;player={x:0,z:0,yaw:0,pitch:0};stats.speed=1;
-    riftWarnings=[];riftTimer=.005;hp=100;shield=0;keys.KeyW=true`);
+    riftWarnings=[];riftTimer=.005;hp=100;shield=0;combatHolds.holdKey("KeyW")`);
   return runtime;
 }
 
@@ -41,7 +41,7 @@ test('the first Rift warning locks at timer expiry in whole and split frames',()
 test('the same walk escapes the Rift blast after whole and split first frames',()=>{
   const {whole,split}=advanceAcrossRiftExpiry();
   for(const run of [whole,split]){
-    run('for(let i=0;i<33;i++)advanceFrame(1/60);keys.KeyW=false;for(let i=0;i<60;i++)advanceFrame(1/60)');
+    run('for(let i=0;i<33;i++)advanceFrame(1/60);combatHolds.releaseKey("KeyW");for(let i=0;i<60;i++)advanceFrame(1/60)');
     assertNear(run('player.z'),2.833333333333333,'final player z');
     assert.equal(run('riftWarnings.length'),0);
   }

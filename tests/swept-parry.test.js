@@ -28,7 +28,7 @@ test('a side-entry parry agrees with fine simulation at the same elapsed time',(
 });
 
 test('a moving blade wielder intercepts the simultaneous bolt path',()=>{
- const {run}=bladeRun('keys.KeyD=true;bolts[0].x=.84');run('advanceFrame(1/60)');
+ const {run}=bladeRun('combatHolds.holdKey("KeyD");bolts[0].x=.84');run('advanceFrame(1/60)');
  assert.equal(run('hp'),100);
  assert.equal(run('report.parries'),1);
 });
@@ -69,7 +69,7 @@ test('a swept parry grants healing and Q recharge exactly once',()=>{
 });
 
 test('turning into a stationary bolt completes the frame without microscopic-step starvation',()=>{
- const {run}=bladeRun(`keys.ArrowRight=true;const angle=Math.acos(.45)+.015;
+ const {run}=bladeRun(`combatHolds.holdKey("ArrowRight");const angle=Math.acos(.45)+.015;
  bolts=[{x:2*Math.sin(angle),y:1.5,z:2*Math.cos(angle),vx:0,vz:0,life:3}];`);
  let remaining=1/60,steps=0;
  while(remaining>1e-9&&steps++<100){const step=run(`nextCombatStep(${remaining})`);run(`updateStep(${step})`);remaining-=step}

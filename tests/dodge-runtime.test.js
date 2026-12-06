@@ -20,7 +20,7 @@ test('Space moves a stationary player forward once without adding ordinary movem
 
 test('directional dodge is normalized and keeps its starting heading when the view turns',()=>{
  const {run,events}=gameRuntime();
- run('enemies.forEach(e=>e.cool=99999);keys.KeyW=true;keys.KeyD=true');
+ run('enemies.forEach(e=>e.cool=99999);combatHolds.holdKey("KeyW");combatHolds.holdKey("KeyD")');
  pressSpace(events);
  run('player.yaw=Math.PI;update(.18)');
  const x=run('player.x'),z=run('player.z')+11;

@@ -8,7 +8,7 @@ function key(events,code,kind,options={}){let prevented=false;events.keydown({co
 test('range arrows and action keys stay with the focused form control',()=>{
  const {run,events}=gameRuntime();run('pause()');
  assert.equal(key(events,'ArrowRight','input'),false);
- assert.equal(run('!!keys.ArrowRight'),false);
+ assert.equal(run('!!combatHolds.keys.ArrowRight'),false);
  assert.equal(key(events,'Tab','input'),false);
  assert.equal(run('state'),'paused');
  run('resume()');key(events,'KeyQ','input');
@@ -39,9 +39,9 @@ test('Escape still closes or resumes combat when a settings input owns focus',()
 for(const [screen,transition] of [['dead','pause(true)'],['upgrade','showUpgrades()']]){
  for(const shiftKey of [false,true])test(`${screen} keeps ${shiftKey?'Shift+Tab':'Tab'} native without changing the run`,()=>{
   const {run,events}=gameRuntime();run(transition);
-  const before=run('JSON.stringify({state,wave,hp,ammo,chosen:stats.chosen,keys,holds:[...keyboardHolds]})');
+  const before=run('JSON.stringify({state,wave,hp,ammo,chosen:stats.chosen,keys:combatHolds.keys,holds:Object.keys(combatHolds.keys).filter(code=>combatHolds.keys[code])})');
   assert.equal(key(events,'Tab','button',{shiftKey}),false);
-  assert.equal(run('JSON.stringify({state,wave,hp,ammo,chosen:stats.chosen,keys,holds:[...keyboardHolds]})'),before);
+  assert.equal(run('JSON.stringify({state,wave,hp,ammo,chosen:stats.chosen,keys:combatHolds.keys,holds:Object.keys(combatHolds.keys).filter(code=>combatHolds.keys[code])})'),before);
  });
 }
 
@@ -50,19 +50,19 @@ for(const transition of ['pause()','pause(true)','showUpgrades()','openDetails()
   const {run,events}=gameRuntime();run(transition);const before=run('state');
   assert.equal(key(events,'ArrowDown','section'),false);
   assert.equal(run('state'),before);
-  assert.equal(run('keyboardHolds.has("ArrowDown")'),false);
-  assert.equal(run('!!keys.ArrowDown'),false);
+  assert.equal(run('!!combatHolds.keys["ArrowDown"]'),false);
+  assert.equal(run('!!combatHolds.keys.ArrowDown'),false);
  });
 }
 
 test('playing still prevents ArrowDown and holds it until release',()=>{
  const {run,events}=gameRuntime();
  assert.equal(key(events,'ArrowDown','canvas'),true);
- assert.equal(run('keyboardHolds.has("ArrowDown")'),true);
- assert.equal(run('keys.ArrowDown'),true);
+ assert.equal(run('!!combatHolds.keys["ArrowDown"]'),true);
+ assert.equal(run('combatHolds.keys.ArrowDown'),true);
  events.keyup({code:'ArrowDown'});
- assert.equal(run('keyboardHolds.has("ArrowDown")'),false);
- assert.equal(run('keys.ArrowDown'),false);
+ assert.equal(run('!!combatHolds.keys["ArrowDown"]'),false);
+ assert.equal(run('combatHolds.keys.ArrowDown'),false);
 });
 
 test('upgrade digits activate the actual card once and start only the next wave without a digit hold',()=>{
@@ -74,7 +74,7 @@ test('upgrade digits activate the actual card once and start only the next wave 
   assert.equal(run('state'),'playing');assert.equal(run('wave'),wave+1);
   assert.equal(run('stats.chosen.length'),1);assert.equal(run('stats.chosen[0]'),selected);
   assert.equal(nodes.upgrade.hidden,true);assert.ok(run('enemies.length')>0);
-  assert.equal(run(`keyboardHolds.has('${code}')`),false);
+  assert.equal(run(`!!combatHolds.keys['${code}']`),false);
   key(events,code,'section',{repeat:true});
   assert.equal(run('stats.chosen.length'),1);assert.equal(run('wave'),wave+1);
  }
@@ -84,13 +84,13 @@ test('a missing upgrade card and invalid digit leave the upgrade run unchanged',
  const {run,events,nodes}=gameRuntime();run('showUpgrades()');nodes['buff-options'].children.pop();
  const wave=run('wave');key(events,'Digit3','section');key(events,'Digit4','section');
  assert.equal(run('state'),'upgrade');assert.equal(run('wave'),wave);
- assert.equal(run('stats.chosen.length'),0);assert.equal(run('keyboardHolds.size'),0);
+ assert.equal(run('stats.chosen.length'),0);assert.equal(run('Object.values(combatHolds.keys).filter(Boolean).length'),0);
 });
 
 test('Escape cannot resume a dead or upgrade run',()=>{
  for(const transition of ['pause(true)','showUpgrades()']){
   const {run,events}=gameRuntime();run(transition);const before=run('state');
   key(events,'Escape','input');key(events,'Escape','input',{repeat:true});
-  assert.equal(run('state'),before);assert.equal(run('keyboardHolds.size'),0);
+  assert.equal(run('state'),before);assert.equal(run('Object.values(combatHolds.keys).filter(Boolean).length'),0);
  }
 });

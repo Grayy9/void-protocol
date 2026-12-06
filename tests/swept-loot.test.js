@@ -54,7 +54,7 @@ test('a resource shield counts down from pickup time during the remaining frame'
 
 test('walking and phase movement collect a crossed resource for either role',()=>{
  for(const role of ['rifle','blade'])for(const mode of ['walk','phase']){
-  const {run}=pickupRun(`role='${role}';grapple=null;loot[0].x=.0416666666667;loot[0].z=1.3499;keys.KeyD=true;
+  const {run}=pickupRun(`role='${role}';grapple=null;loot[0].x=.0416666666667;loot[0].z=1.3499;combatHolds.holdKey("KeyD");
   ${mode==='phase'?'loot[0].x=.166666666667;loot[0].z=1.344;activateDodge();':''}`);
   run('advanceFrame(1/60)');assert.equal(run('hp'),68,role+' '+mode);
   assert.equal(run('loot.length'),0);

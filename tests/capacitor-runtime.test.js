@@ -144,7 +144,7 @@ test('an earlier pulse kill cancels the target enemy attack that would release l
 test('held primary fire starts the full fuse at its actual firing time',()=>{
  for(const role of ['rifle','blade'])for(const steps of [[.04],[.02,.02]]){
   const {run}=setup(role);
-  run('shooting=true;shotCD=.04');
+  run('combatHolds.setMouseFire(true);shotCD=.04');
   for(const dt of steps)run(`update(${dt})`);
   assert.equal(run('capacitors[0].status'),'arming');
   assert.ok(Math.abs(run('capacitors[0].remaining')-.55)<1e-8,`${role} ${steps}`);

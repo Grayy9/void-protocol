@@ -1,4 +1,4 @@
-# VOID PROTOCOL v1.5.10 架构
+# VOID PROTOCOL v1.5.11 架构
 
 项目是无第三方运行依赖的浏览器单人 Canvas 游戏。`dist/` 本身就是发布源文件，不需要打包或构建；Node.js 20 及以上用于本地静态服务、测试和检查工具。私人站点直接托管 `dist/`，无需 Node 服务。
 
@@ -9,6 +9,7 @@ flowchart TD
   HTML[dist/index.html] --> Game[game.js / 编排与战斗状态]
   Game --> Pref[platform/preferences.js]
   Game --> Keyboard[platform/keyboard.js]
+  Game --> Holds[platform/combat-holds.js]
   Game --> Look[platform/look.js]
   Game --> Audio[platform/audio.js]
   Game --> World[presentation/world.js]
@@ -27,7 +28,7 @@ flowchart TD
   Static -. HTTP 只读文件 .-> HTML
 ```
 
-`game.js` 是浏览器组合入口，拥有 DOM、输入监听器、键盘与触屏按钮的按住集合、Pointer Lock 请求及提示、失焦与页面生命周期、音效触发、帧循环、战斗时钟、菜单预览、震屏随机数以及实际作战状态。入口创建设置、键盘、视角输入和音效播放器实例，注入所需的回调，并在每帧把当前值与对象引用交给表现层。`nextCombatStep` 每次用当前数值与数组引用调用 `forecastCombatStep(maxSeconds,snapshot,projectMovement,projectCharge)`；`update`、`updateStep` 继续负责战斗事件编排和每步提交。
+`game.js` 是浏览器组合入口，拥有 DOM、输入监听器、输入接受门槛、Pointer Lock 请求及提示、失焦与页面生命周期、音效触发、帧循环、战斗时钟、菜单预览、震屏随机数以及实际作战状态。入口创建设置、键盘、持续作战来源、视角输入和音效播放器实例，注入所需的回调，并在每帧把当前值与对象引用交给表现层。`nextCombatStep` 每次用当前数值与数组引用调用 `forecastCombatStep(maxSeconds,snapshot,projectMovement,projectCharge)`；`update`、`updateStep` 继续负责战斗事件编排和每步提交。
 
 `combat-step.js` 拥有只读事件候选、有限值与 `1e-8` 最小步长政策、接触分数到秒数的换算及移动收窄后的重算。snapshot 只借用本次同步查询的玩家、敌人、弹丸、资源、罐体、终端、环境与掩体对象，不缓存或写入。入口提供包含 `lookStep` 的 `playerMovement` 闭包与 `chargeStep` 投影，并通过 `nextRiftBoundary` 计算裂隙候选。查询依赖既有规则模块，不依赖平台、表现、DOM 或入口。终端预演只修改浅副本；同一弹丸的玩家与斩弹接触始终乘以该次原始轨迹时长。候选数组次序、活动吸引场 `1/240` 限步和追踪弹 `life>4` 转向条件保持原样，不增加普通攻击冷却或四秒阈值切片。
 
@@ -49,7 +50,11 @@ flowchart TD
 
 平台层 `createPreferences({lookup, storage, reducedMotion, onChange})` 负责两个入口的灵敏度、震屏控件、数值规范化和持久化。`storage` 是惰性提供函数，读取或写入失败时仍可使用当前设置；实例独立，初始化不写存储。`onChange` 更新入口实时倍率，输入处理不反复查询 DOM。
 
-`createKeyboardInput({getState,actions,hold,release})` 返回 `keydown` / `keyup`，负责键盘快捷键路由、原生控件让行、重复按键和默认行为策略。`actions` 提供 `details()`、`escape()`、`upgrade(index)`、`dodge()`、`skill()`、`overdrive()`、`tactical()`、`reload()`；升级索引为 0–2。模块不导入浏览器全局、存储、规则或表现层，不自行注册监听器或保存战斗状态。每次事件读取当前状态，动作结束后再次确认作战状态才记录按住；keyup 无条件释放键盘来源。入口保留动作实现和来源合并，释放键盘不会取消仍按住的触屏方向。非作战界面的移动键保持原生滚动；Tab 仅在作战和详情中切换详情，其余四种状态保持焦点导航。
+`createKeyboardInput({getState,actions,hold,release})` 返回 `keydown` / `keyup`，负责键盘快捷键路由、原生控件让行、重复按键和默认行为策略。`actions` 提供 `details()`、`escape()`、`upgrade(index)`、`dodge()`、`skill()`、`overdrive()`、`tactical()`、`reload()`；升级索引为 0–2。模块不导入浏览器全局、存储、规则或表现层，不自行注册监听器或保存战斗状态。每次事件读取当前状态，动作结束后再次确认作战状态才记录按住；keyup 无条件释放键盘来源。入口保留动作实现，把来源设置与释放交给持续作战实例；释放键盘不会取消仍按住的触屏方向。非作战界面的移动键保持原生滚动；Tab 仅在作战和详情中切换详情，其余四种状态保持焦点导航。
+
+`createCombatHolds()` 无导入，私有保存键盘 Set、触屏来源 Map、鼠标开火来源和合并值。`holdKey(code)` / `releaseKey(code)`、`setMouseFire(pressed)` 与 `beginTouch(source,pointerId,binding)` / `endTouch(source,pointerId)` 共用一次重算路径：方向为键盘 OR 对应触屏，开火为鼠标 OR 所有开火触屏。source 仅作不透明身份，绑定由入口显式传入 `{key:code}` 或 `{fire:true}`，并在接受时复制；模块不访问 DOM、动作、时钟或随机源，不新增按键过滤。重复来源不替换拥有者，错误指针与重复结束无效果。
+
+`keys` / `shooting` 是只读 getter；keys map 仅借用于本次同步读取，入口不缓存或写入，也不保存可写镜像。`clear()` 先清空所有来源和合并值，再一次性返回旧 `[source,pointerId]` 捕获记录。入口保留 `clearCombatInput`，先调用 clear，再清 aiming/look，最后释放原生捕获；同步 lostpointercapture 回调只能看到已清理的状态。入口继续负责 playing 守卫、preventDefault、setPointerCapture 与一次即时攻击；三种结束事件仅提交 endTouch。鼠标右键与键盘动作后的 playing 复核仍在原位置。forecast 的 shooting 仍为普通布尔值，movement 仍接受当前 getter 返回的普通 map。
 
 `createLookInput({canvas,getState,isPointerLocked,getSensitivity,readAngles,writeAngles})` 持有当前边缘坐标和单个触屏手指。入口负责注册返回的 `mousemove`、`touchstart`、`touchmove`、`touchend`，将 `touchcancel` 接到同一个释放方法。事件使用实时灵敏度，`writeAngles(angles,{centerAim})` 只修改当前玩家的两个角度，接受鼠标事件时一并居中准心。`clearEdge()` 只清除边缘坐标，`clear()` 同时清除触屏手势。适配器由注入回调读取状态，无需浏览器全局或时钟。
 
@@ -70,9 +75,10 @@ flowchart TD
 | `dist/index.html` | 页面结构、菜单、HUD、触屏控件及原生 ESM 入口 |
 | `dist/style.css` | 战场、HUD、暂停、强化与响应式样式 |
 | `dist/menu-entry.css` | 主菜单和进入战场区域样式 |
-| `dist/game.js` | 组合入口、状态、动作、输入监听器与来源合并、音效触发、事件推进与帧循环 |
+| `dist/game.js` | 组合入口、状态、动作、输入监听器与捕获生命周期、音效触发、事件推进与帧循环 |
 | `dist/combat-step.js` | 只读战斗切片预测、候选边界、移动重算与接触时间单位换算 |
 | `dist/platform/preferences.js` | 灵敏度与震屏实例、控件同步、容错持久化 |
+| `dist/platform/combat-holds.js` | 键盘、鼠标与不透明触屏来源的私有持有、OR 合并、指针所有权与一次性清理记录 |
 | `dist/platform/keyboard.js` | 注入依赖的键盘路由、原生控件与弹层导航、重复按键和默认行为策略 |
 | `dist/platform/look.js` | 即时鼠标与单指触屏视角、边缘坐标、只读角度投影 |
 | `dist/platform/audio.js` | 私有提示音参数、惰性 Web Audio 上下文、输出连接、包络及清理 |
@@ -148,5 +154,7 @@ flowchart TD
 音效模块通过 Node 原生导入和记录型设备验证 22 组包络、重叠播放、惰性构造、20 毫秒静音、新旧输出隔离、节点清理及设备失效后重试。共享 VM 可在源码求值前注入 `AudioContext`，验证部署、步枪开火与命中、相位刃挥砍、按钮状态和暂停到重新部署的页内选择。独立 Node 进程以严格模式验证真实入口的恢复拒绝。记录型设备观察节点连接和调度，真实浏览器的键盘操作与扬声器输出需要另行验证。
 
 静态服务使用临时根目录、真实 HTTP、文件与 symlink 覆盖状态码、GET/HEAD、路径限制、流中断及启动生命周期。验证器纯测试覆盖五项元数据、弱比较、完整字段语法及畸形后缀；真实 HTTP 覆盖稳定标签、强弱与列表再验证、空文件、304 头部、条件请求错误优先级和描述符关闭。转发真实 IO 的描述符包装只控制 stat 的毫秒值，验证相同长度内容改写及 mtime / ctime 分别失效，不依赖等待或平台时间戳精度；304 包装确认没有创建读取流。模块检查使用临时嵌套模块验证缺失文件、错误具名绑定/重导出、循环、层边界与不支持语法；检查命令还用独立进程验证嵌套语法失败的退出码和诊断。实际非入口浏览器模块全部在没有浏览器全局对象的 Node 进程中原生导入。
+
+持续作战来源的原生测试覆盖两种 OR 释放顺序、同方向与多开火触屏、冲刺、移动与开火独立、绑定捕获、错误指针、重复开始结束、清理记录只返回一次、旧释放与新手指、独立实例、重复只读查询、不透明来源和不新增 code 白名单。实际注册入口覆盖两角色 × 暂停恢复、详情关闭、强化卡片、重开、死亡重新部署、回菜单开始六种转换，另含 blur / document.hidden；每次先持有键盘加触屏移动、鼠标加触屏开火，再核对无残留、新手势与旧释放。同步原生捕获释放替身在回调中检查所有来源已清空。保留移动距离、弹药、射速、闪避与精准换弹余帧数值断言；VM 只能证明入口逻辑，不能证明设备或原生捕获时序。
 
 CI 配置在 Linux / Node.js 20 运行相同的测试与检查，并检查提交范围空白。自动化不能代替真实浏览器对画面、输入、Pointer Lock、设备尺寸与长局性能的检查；各次发布说明分别记录实际自动化、浏览器和未覆盖项目。

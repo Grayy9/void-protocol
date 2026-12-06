@@ -25,6 +25,7 @@ import {countActiveThreatWarnings} from './threat-pacing.js';
 import {playerMovement} from './movement.js';
 import {createPreferences} from './platform/preferences.js';
 import {createKeyboardInput} from './platform/keyboard.js';
+import {createCombatHolds} from './platform/combat-holds.js';
 import {createLookInput} from './platform/look.js';
 import {createSoundPlayer} from './platform/audio.js';
 const nodeCache=new Map();const $=id=>{if(!nodeCache.has(id))nodeCache.set(id,document.getElementById(id));return nodeCache.get(id)},canvas=$('world'),ctx=canvas.getContext('2d',{alpha:false}),radar=$('radar').getContext('2d');
@@ -41,9 +42,10 @@ let {lookSensitivity,screenShake}=preferences;
 let seed=722;function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}let buffSeed=(Math.random()*4294967296)>>>0;function buffRandom(){buffSeed=(buffSeed*1664525+1013904223)>>>0;return buffSeed/4294967296}let lootSeed=(Math.random()*4294967296)>>>0;function lootRandom(){lootSeed=(lootSeed*1664525+1013904223)>>>0;return lootSeed/4294967296}
 const stars=Array.from({length:470},()=>({x:rand(),y:rand(),r:rand()*1.2+.2,a:rand()*.7+.2}));
 let selectedSector=0,battlefield=createBattlefield('dock'),covers=battlefield.covers,chase=createNavigator(covers);
-let player={x:0,z:-11,yaw:0,pitch:0},state='menu',keys={},enemies=[],bolts=[],sparks=[],beams=[],loot=[],hp=100,ammo=30,reserve=120,kills=0,wave=0,shotCD=0,recoil=0,hitFlash=0,hitMark=0,noteTime=0,waveTimer=0,time=0,shooting=false,aiming=false,shake=0,walk=0,gameTime=0,attackCursor=0;
+let player={x:0,z:-11,yaw:0,pitch:0},state='menu',enemies=[],bolts=[],sparks=[],beams=[],loot=[],hp=100,ammo=30,reserve=120,kills=0,wave=0,shotCD=0,recoil=0,hitFlash=0,hitMark=0,noteTime=0,waveTimer=0,time=0,aiming=false,shake=0,walk=0,gameTime=0,attackCursor=0;
 let stats=freshStats(),upgrading=false,overdriveState=createOverdrive();
 const reloadState=createReload();
+const combatHolds=createCombatHolds();
 let aim={x:.5,y:.5};
 let view=player;
 const soundPlayer=createSoundPlayer({createContext:()=>new(window.AudioContext||window.webkitAudioContext)()});
@@ -71,7 +73,7 @@ function renderDodgeHud(){
 }
 function activateDodge(){
  if(state!=='playing'||grapple)return false;
- const f=Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown)),s=Number(!!keys.KeyD)-Number(!!keys.KeyA);
+ const f=Number(!!(combatHolds.keys.KeyW||combatHolds.keys.ArrowUp))-Number(!!(combatHolds.keys.KeyS||combatHolds.keys.ArrowDown)),s=Number(!!combatHolds.keys.KeyD)-Number(!!combatHolds.keys.KeyA);
  if(!beginDodge(dodgeState,player,f,s))return false;
  soundPlayer.play('dodge');renderDodgeHud();return true;
 }
@@ -321,22 +323,16 @@ const lookInput=createLookInput({
   if(centerAim)aim={x:.5,y:.5};
  },
 });
-const touchHolds=new Map();
-const keyboardHolds=new Set();
-let mouseShooting=false;
-function syncMovementKey(code){keys[code]=keyboardHolds.has(code)||[...touchHolds.keys()].some(button=>button.dataset.key===code)}
-function syncShooting(){shooting=mouseShooting||touchHolds.has($('touchFire'))}
 function clearCombatInput(){
- keys={};keyboardHolds.clear();mouseShooting=false;shooting=false;aiming=false;lookInput.clear();
- const held=[...touchHolds];touchHolds.clear();
+ const held=combatHolds.clear();aiming=false;lookInput.clear();
  for(const [button,id] of held)if(button.hasPointerCapture?.(id))button.releasePointerCapture(id);
 }
-function bindTouchHold(button,press,release){
+function bindTouchHold(button,binding,press){
  button.onpointerdown=e=>{
-  if(state!=='playing'||touchHolds.has(button))return;
-  e.preventDefault();touchHolds.set(button,e.pointerId);button.setPointerCapture(e.pointerId);press();
+  if(state!=='playing'||!combatHolds.beginTouch(button,e.pointerId,binding))return;
+  e.preventDefault();button.setPointerCapture(e.pointerId);press?.();
  };
- const end=e=>{if(touchHolds.get(button)!==e.pointerId)return;touchHolds.delete(button);release()};
+ const end=e=>{combatHolds.endTouch(button,e.pointerId)};
  button.onpointerup=button.onpointercancel=button.onlostpointercapture=end;
 }
 function lock(){lookInput.clearEdge();if(matchMedia('(pointer:coarse)').matches)return;try{const result=canvas.requestPointerLock?.();result?.catch(()=>notify('鼠标移动直接转向 · 画面边缘可持续转向',4))}catch{notify('鼠标移动直接转向',3)}}
@@ -424,18 +420,18 @@ const keyboardInput=createKeyboardInput({
   upgrade:index=>$('buff-options').children[index]?.click(),
   dodge:activateDodge,skill:activeSkill,overdrive:activateOverdriveAction,tactical:interactTactical,reload:doReload,
  },
- hold:code=>{keyboardHolds.add(code);syncMovementKey(code)},
- release:code=>{keyboardHolds.delete(code);syncMovementKey(code)},
+ hold:code=>combatHolds.holdKey(code),
+ release:code=>combatHolds.releaseKey(code),
 });
 addEventListener('keydown',keyboardInput.keydown);addEventListener('keyup',keyboardInput.keyup);addEventListener('blur',suspendRun);document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendRun()});document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&state==='playing'&&!matchMedia('(pointer:coarse)').matches)pause()});
-canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('mousedown',e=>{if(state!=='playing')return;if(!document.pointerLockElement&&e.button===0)lock();if(e.button===0){mouseShooting=true;syncShooting();fire()}if(e.button===2){if(role==='blade')launchHook();else aiming=true}});addEventListener('mouseup',e=>{if(e.button===0){mouseShooting=false;syncShooting()}if(e.button===2)aiming=false});addEventListener('mousemove',lookInput.mousemove);
-canvas.addEventListener('mouseleave',()=>{mouseShooting=false;syncShooting();aiming=false;lookInput.clearEdge()});document.addEventListener('pointerlockerror',()=>{if(state==='playing')notify('边缘转向已启用：将鼠标停在画面边缘可持续转向 · 点击战场重试鼠标锁定',5)});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('mousedown',e=>{if(state!=='playing')return;if(!document.pointerLockElement&&e.button===0)lock();if(e.button===0){combatHolds.setMouseFire(true);fire()}if(e.button===2){if(role==='blade')launchHook();else aiming=true}});addEventListener('mouseup',e=>{if(e.button===0){combatHolds.setMouseFire(false)}if(e.button===2)aiming=false});addEventListener('mousemove',lookInput.mousemove);
+canvas.addEventListener('mouseleave',()=>{combatHolds.setMouseFire(false);aiming=false;lookInput.clearEdge()});document.addEventListener('pointerlockerror',()=>{if(state==='playing')notify('边缘转向已启用：将鼠标停在画面边缘可持续转向 · 点击战场重试鼠标锁定',5)});
 canvas.addEventListener('touchstart',lookInput.touchstart,{passive:true});
 canvas.addEventListener('touchmove',lookInput.touchmove,{passive:false});
 canvas.addEventListener('touchend',lookInput.touchend);canvas.addEventListener('touchcancel',lookInput.touchend);
-document.querySelectorAll('[data-key]').forEach(b=>bindTouchHold(b,()=>syncMovementKey(b.dataset.key),()=>syncMovementKey(b.dataset.key)));
+document.querySelectorAll('[data-key]').forEach(b=>bindTouchHold(b,{key:b.dataset.key}));
 $('reload-action').onclick=doReload;$('touchReload').onclick=()=>role==='blade'?launchHook():doReload();
-bindTouchHold($('touchFire'),()=>{syncShooting();fire()},syncShooting);
+bindTouchHold($('touchFire'),{fire:true},fire);
 // Stop at combat event boundaries so releases, contacts, timers and pulses agree
 // even when a frame contains several of them. New projectiles start at release time.
 function lookStep(dt){
@@ -446,8 +442,8 @@ function chargeStep(enemy,playerTo,dt,playerFrom=playerTo){
  return advanceCharge(enemy,playerTo,dt,covers,playerFrom,{x:pull.x-enemy.x,z:pull.z-enemy.z});
 }
 function nextCombatStep(dt){
- return forecastCombatStep(dt,{player,role,shooting,shotCD,reloading:reloadState.remaining,dodgeRemaining:dodgeState.remaining,slashTime,slashRange:stats.slashRange,sectorEvent,capacitors,riftBoundarySeconds:nextRiftBoundary(wave,riftWarnings,riftTimer),enemies,tacticalEvent,loot,bolts,covers},
-  seconds=>playerMovement(lookStep(seconds),keys,stats.speed,sectorEvent,covers,dodgeState,grapple,seconds),chargeStep);
+ return forecastCombatStep(dt,{player,role,shooting:combatHolds.shooting,shotCD,reloading:reloadState.remaining,dodgeRemaining:dodgeState.remaining,slashTime,slashRange:stats.slashRange,sectorEvent,capacitors,riftBoundarySeconds:nextRiftBoundary(wave,riftWarnings,riftTimer),enemies,tacticalEvent,loot,bolts,covers},
+  seconds=>playerMovement(lookStep(seconds),combatHolds.keys,stats.speed,sectorEvent,covers,dodgeState,grapple,seconds),chargeStep);
 }
 function update(dt){
  if(state!=='playing'){updateStep(dt);return}
@@ -455,12 +451,12 @@ function update(dt){
  do{
   const step=nextCombatStep(remaining);
   updateStep(step);updateCapacitors(step);if(state==='playing')updateSectorEvent(step);
-  if(state==='playing'&&shooting)fire();
+  if(state==='playing'&&combatHolds.shooting)fire();
   if(state==='playing'&&enemies.length&&enemies.every(e=>e.hp<=0))showUpgrades();
   remaining=Math.max(0,remaining-step);
  }while(remaining>1e-9&&state==='playing');
 }
-function updateStep(dt){if(state!=='playing'&&state!=='menu')return;time+=dt;recoil=Math.max(0,recoil-dt*7);hitFlash=Math.max(0,hitFlash-dt*2);hitMark=Math.max(0,hitMark-dt);shake=Math.max(0,shake-dt*10);if(state!=='playing')return;const playerFrom={...player},parryDuration=role==='blade'?Math.min(slashTime,dt):0;Object.assign(player,lookStep(dt));advanceOverdrive(overdriveState,dt);gameTime+=dt;advanceHuntTimer(dt);if(damageCue)damageCue.life=Math.max(0,damageCue.life-dt);for(const f of attackFx)f.life-=dt;attackFx=attackFx.filter(f=>f.life>0);skillCD=Math.max(0,skillCD-dt);comboGap+=dt;if(role==='blade')renderWeaponGuidance();if(bladeSwing)bladeSwing.elapsed+=dt;for(const f of feedback)f.life-=dt;feedback=feedback.filter(f=>f.life>0);report.peakBolts=Math.max(report.peakBolts,bolts.filter(b=>b.life>0).length);if(stats.regen>0)hp=Math.min(stats.maxHp,hp+stats.regen*dt);if(shieldTime>0){shieldTime-=dt;if(shieldTime<=0){shield=0;sync()}}if(role==='blade'){hookCD=Math.max(0,hookCD-dt);slashTime=Math.max(0,slashTime-dt)}shotCD=Math.max(0,shotCD-dt);if(noteTime>0){noteTime-=dt;if(noteTime<=0)$('notification').textContent=''}const reloadResult=advanceReload(reloadState,dt);if(reloadResult==='complete')finishReload();else if(reloadResult==='pending')renderWeaponGuidance();const motion=playerMovement(player,keys,stats.speed,sectorEvent,covers,dodgeState,grapple,dt);Object.assign(player,motion.player);Object.assign(dodgeState,motion.dodge);grapple=motion.grapple;dodgeWindow=motion.wasDodging?{from:gameTime-dt,until:gameTime-dt+motion.phaseTime}:null;walk+=motion.walk;renderDodgeEffect();collectLoot(dt,playerFrom);updateTactical(dt,playerFrom);if(riftWarnings.length){const step=advanceRiftWarnings(riftWarnings,dt);riftWarnings=step.active;const warning=riftWarnings[0];if(warning){const inside=Math.hypot(player.x-warning.target.x,player.z-warning.target.z)<=warning.radius;setRiftWarning(inside?'裂隙警报 · 立即离开紫色落点':'已离开裂隙落点 · 爆炸即将发生')}else setRiftWarning('');for(const warning of step.detonated){const targets=riftBlastTargets(warning,player,enemies);impacts.push({x:warning.target.x,z:warning.target.z,radius:warning.radius,life:.45,color:warning.color});for(const e of targets.enemies)strikeEnemy(e,warning.enemyDamage,true,false);if(targets.playerHit)takeDamage(warning.playerDamage,'裂隙爆炸',warning.target,gameTime+warning.remaining)}}else if(isRiftAlertWave(wave)){riftTimer-=dt;if(riftTimer<=0){riftWarnings=[createRiftWarning(player)];riftTimer=10;setRiftWarning('裂隙警报 · 立即离开紫色落点');soundPlayer.play('riftWarning')}}if(state!=='playing')return;
+function updateStep(dt){if(state!=='playing'&&state!=='menu')return;time+=dt;recoil=Math.max(0,recoil-dt*7);hitFlash=Math.max(0,hitFlash-dt*2);hitMark=Math.max(0,hitMark-dt);shake=Math.max(0,shake-dt*10);if(state!=='playing')return;const playerFrom={...player},parryDuration=role==='blade'?Math.min(slashTime,dt):0;Object.assign(player,lookStep(dt));advanceOverdrive(overdriveState,dt);gameTime+=dt;advanceHuntTimer(dt);if(damageCue)damageCue.life=Math.max(0,damageCue.life-dt);for(const f of attackFx)f.life-=dt;attackFx=attackFx.filter(f=>f.life>0);skillCD=Math.max(0,skillCD-dt);comboGap+=dt;if(role==='blade')renderWeaponGuidance();if(bladeSwing)bladeSwing.elapsed+=dt;for(const f of feedback)f.life-=dt;feedback=feedback.filter(f=>f.life>0);report.peakBolts=Math.max(report.peakBolts,bolts.filter(b=>b.life>0).length);if(stats.regen>0)hp=Math.min(stats.maxHp,hp+stats.regen*dt);if(shieldTime>0){shieldTime-=dt;if(shieldTime<=0){shield=0;sync()}}if(role==='blade'){hookCD=Math.max(0,hookCD-dt);slashTime=Math.max(0,slashTime-dt)}shotCD=Math.max(0,shotCD-dt);if(noteTime>0){noteTime-=dt;if(noteTime<=0)$('notification').textContent=''}const reloadResult=advanceReload(reloadState,dt);if(reloadResult==='complete')finishReload();else if(reloadResult==='pending')renderWeaponGuidance();const motion=playerMovement(player,combatHolds.keys,stats.speed,sectorEvent,covers,dodgeState,grapple,dt);Object.assign(player,motion.player);Object.assign(dodgeState,motion.dodge);grapple=motion.grapple;dodgeWindow=motion.wasDodging?{from:gameTime-dt,until:gameTime-dt+motion.phaseTime}:null;walk+=motion.walk;renderDodgeEffect();collectLoot(dt,playerFrom);updateTactical(dt,playerFrom);if(riftWarnings.length){const step=advanceRiftWarnings(riftWarnings,dt);riftWarnings=step.active;const warning=riftWarnings[0];if(warning){const inside=Math.hypot(player.x-warning.target.x,player.z-warning.target.z)<=warning.radius;setRiftWarning(inside?'裂隙警报 · 立即离开紫色落点':'已离开裂隙落点 · 爆炸即将发生')}else setRiftWarning('');for(const warning of step.detonated){const targets=riftBlastTargets(warning,player,enemies);impacts.push({x:warning.target.x,z:warning.target.z,radius:warning.radius,life:.45,color:warning.color});for(const e of targets.enemies)strikeEnemy(e,warning.enemyDamage,true,false);if(targets.playerHit)takeDamage(warning.playerDamage,'裂隙爆炸',warning.target,gameTime+warning.remaining)}}else if(isRiftAlertWave(wave)){riftTimer-=dt;if(riftTimer<=0){riftWarnings=[createRiftWarning(player)];riftTimer=10;setRiftWarning('裂隙警报 · 立即离开紫色落点');soundPlayer.play('riftWarning')}}if(state!=='playing')return;
 const releasedBolts=[];let activeWarnings=countActiveThreatWarnings(enemies,sectorEvent,riftWarnings,dt);for(const e of enemies){e.flash=Math.max(0,e.flash-dt);if(e.hp<=0)continue;let dx=player.x-e.x,dz=player.z-e.z,dist=Math.hypot(dx,dz);if((dist>(e.type==='weaver'?9:3)||!hasSight(e,player,covers))&&!e.attack&&!e.dash){const v=(e.speed+wave*.04)*sectorEventMoveScale(sectorEvent,e,covers)*dt,target=chase(e,player),tx=target.x-e.x,tz=target.z-e.z,d=Math.hypot(tx,tz)||1,step=Math.min(v,d),strafe=e.type==='drone'&&!e.route?Math.sin(time*1.7+e.phase)*.7:0,nx=e.x+(tx/d+tz/d*strafe)*step,nz=e.z+(tz/d-tx/d*strafe)*step;if(!blocked(nx,nz,covers,.65)){e.x=nx;e.z=nz}}if(!e.dash&&sectorEvent?.kind==='pull'&&sectorEvent.phase==='active'){const pull=pullFromSectorEvent(sectorEvent,e,dt,covers);e.x=pull.x;e.z=pull.z;dx=player.x-e.x;dz=player.z-e.z;dist=Math.hypot(dx,dz)}if(e.dash){const dash=e.dash,step=chargeStep(e,player,dt,playerFrom);if(step.hit){takeDamage(e.damage*1.5,'相位冲锋',step.contact,gameTime-dt+step.contactTime);dash.hit=true}e.x=step.x;e.z=step.z;dash.remaining=Math.max(0,dash.remaining-dt);if(step.done)e.dash=null;if(state!=='playing')break;continue}
 if(e.attack){const attack=e.attack;attack.remaining-=dt;if(attack.remaining<=1e-9){releasedBolts.push(...releaseAttack(e,attack));if(attack.kind==='dash'){const d=Math.hypot(attack.target.x-e.x,attack.target.z-e.z)||1;e.dash={dx:(attack.target.x-e.x)/d,dz:(attack.target.z-e.z)/d,remaining:Math.min(.85,d/18+.1),hit:false}}if(attack.kind==='bombard'||attack.kind==='melee'){impacts.push({...attack.target,radius:attack.radius,life:.45,color:attack.color});if(Math.hypot(player.x-attack.target.x,player.z-attack.target.z)<attack.radius&&(attack.kind!=='melee'||hasSight(attack.target,player,covers)))takeDamage(e.damage*1.35,attack.name,e,gameTime+attack.remaining)}e.attack=null;activeWarnings--;const rage=e.type==='boss'&&e.hp<e.maxHp*.5;e.cool=Math.max(1,e.delay)*(rage?.65:1);soundPlayer.play('enemyAttack')}}else{e.cool-=dt}if(state!=='playing')break}
 if(state==='playing'){

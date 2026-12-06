@@ -143,7 +143,7 @@ test('precision entry completion transfers ammo and emits feedback and cue once 
 
 test('entry forecast keeps reload seconds pure and held fire consumes the post-completion frame remainder',()=>{
  const {run,events}=isolatedReload();pressR(events);
- run('update(.38);shooting=true;shotCD=0');
+ run('update(.38);combatHolds.setMouseFire(true);shotCD=0');
  const snapshot=()=>run('JSON.stringify({player,ammo,reserve,reloadState,shotCD,gameTime,feedback,report,reloadCues})');
  const before=snapshot();
  assert.ok(Math.abs(run('nextCombatStep(.04)')-.02)<1e-9);

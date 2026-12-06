@@ -171,3 +171,39 @@ test('a rejected pause clears the edge before its guard and keeps the look gestu
  touch(events,'touchmove',finger(1,110));
  assert.ok(Math.abs(run('player.yaw')-.06)<1e-9);
 });
+
+for(const role of ['rifle','blade'])for(const trigger of ['blur','hidden']){
+ test(`${role} ${trigger} clears every held combat source before resume`,()=>{
+  const {run,events,nodes,keyButtons}=gameRuntime(),forward=keyButtons.find(b=>b.dataset.key==='KeyW'),fire=nodes.touchFire;
+  run(`selectedRole='${role}';start();enemies=[];capacitors=[];tacticalEvent=null`);
+  events.keydown({code:'KeyW',repeat:false,preventDefault(){}});
+  forward.onpointerdown({pointerId:1,preventDefault(){}});
+  events['canvas:mousedown']({button:0});
+  fire.onpointerdown({pointerId:2,preventDefault(){}});
+  if(trigger==='blur')events.blur();
+  else {run('document.hidden=true');events['document:visibilitychange']()}
+  assert.equal(run('state'),'paused');nodes.resume.click();
+  const z=run('player.z'),metric=role==='rifle'?'ammo':'comboStage',before=run(metric);
+  run('advanceFrame(.6)');assert.equal(run('player.z'),z);assert.equal(run(metric),before);
+  forward.onpointerdown({pointerId:3,preventDefault(){}});
+  fire.onpointerdown({pointerId:4,preventDefault(){}});
+  events.keyup({code:'KeyW'});events.mouseup({button:0});
+  forward.onpointercancel({pointerId:1});fire.onlostpointercapture({pointerId:2});
+  run('advanceFrame(.1)');
+  assert.ok(Math.abs(run('player.z')-z-.5)<1e-9);
+  assert.equal(run('combatHolds.shooting'),true);
+  assert.equal(run(metric),role==='rifle'?before-1:(before+1)%3);
+ });
+}
+
+test('registered keyboard actions cannot acquire holds after opening details pause or selecting an upgrade',()=>{
+ const {run,events,nodes}=gameRuntime();
+ const press=code=>events.keydown({code,repeat:false,preventDefault(){}});
+ press('KeyW');press('Tab');assert.equal(run('state'),'details');
+ assert.equal(Object.values(run('combatHolds.keys')).some(Boolean),false);
+ press('Tab');press('KeyW');press('Escape');assert.equal(run('state'),'paused');
+ assert.equal(Object.values(run('combatHolds.keys')).some(Boolean),false);
+ nodes.resume.click();run('showUpgrades()');press('Digit1');
+ assert.equal(run('state'),'playing');assert.equal(!!run('combatHolds.keys.Digit1'),false);
+ assert.equal(Object.values(run('combatHolds.keys')).some(Boolean),false);
+});

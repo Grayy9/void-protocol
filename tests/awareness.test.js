@@ -100,13 +100,13 @@ test('losing focus while inspecting a live run requires explicit resume',()=>{
 
 test('ordinary blur clears firing and movement and freezes active cooldowns',()=>{
  const {run,events}=awarenessRuntime();
- run('keys.KeyW=true;shooting=true;aiming=true;skillCD=5');
+ run('combatHolds.holdKey("KeyW");combatHolds.setMouseFire(true);aiming=true;skillCD=5');
  events.blur();
  const z=run('player.z');
  run('update(2)');
  assert.equal(run('player.z'),z);
  assert.equal(run('skillCD'),5);
- assert.equal(run('shooting'),false);
+ assert.equal(run('combatHolds.shooting'),false);
  assert.equal(run('aiming'),false);
 });
 

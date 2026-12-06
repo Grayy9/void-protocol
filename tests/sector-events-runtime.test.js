@@ -66,7 +66,7 @@ test('cooldown hides the alert and reset clears an old warning immediately',()=>
 
 test('the garden field slows player and enemy movement without trapping either',()=>{
  const base=gameRuntime(),field=gameRuntime();
- const setup="player={x:0,z:-10,yaw:0,pitch:0};enemies=[{...enemyStats('grunt',2),x:2,z:-7,hp:100,maxHp:100,cool:9999,speed:3,phase:0}];keys.KeyW=true";
+ const setup="player={x:0,z:-10,yaw:0,pitch:0};enemies=[{...enemyStats('grunt',2),x:2,z:-7,hp:100,maxHp:100,cool:9999,speed:3,phase:0}];combatHolds.holdKey('KeyW')";
  base.run(setup);
  field.run(setup+";sectorEvent=createSectorEvent('garden',2,player);sectorEvent.phase='active';sectorEvent.target={x:0,z:-10}");
  const basePlayer=base.run('({x:player.x,z:player.z})'),baseEnemy=base.run('({x:enemies[0].x,z:enemies[0].z})');
@@ -89,7 +89,7 @@ test('the rift field pulls the player and enemies toward its center',()=>{
 
 test('a player who leaves the rail during the final simulation step avoids its impact',()=>{
  const {run}=gameRuntime();
- run("enemies=[];player={x:0,z:-11,yaw:0,pitch:0};sectorEvent=createSectorEvent('dock',2);sectorEvent.phase='warning';sectorEvent.target={x:0,z:-12.1};sectorEvent.remaining=.1;keys.KeyW=true;update(.1)");
+ run("enemies=[];player={x:0,z:-11,yaw:0,pitch:0};sectorEvent=createSectorEvent('dock',2);sectorEvent.phase='warning';sectorEvent.target={x:0,z:-12.1};sectorEvent.remaining=.1;combatHolds.holdKey('KeyW');update(.1)");
  assert.ok(run('player.z')>-10.6);
  assert.equal(run('hp'),100);
 });

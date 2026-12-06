@@ -72,3 +72,58 @@ test('native form keyup cannot cancel a held touch key',()=>{
  events.keyup({code:'KeyW',target:{matches:()=>true}});run('advanceFrame(.1)');
  assert.ok(Math.abs(run('player.z')+10.5)<1e-9);
 });
+
+const transitions=[
+ ['pause/resume',({nodes})=>{nodes.pauseButton.click();nodes.resume.click()}],
+ ['details/close',({events})=>{down(events,'Tab');down(events,'Tab')}],
+ ['upgrade/card',({run,nodes})=>{run('showUpgrades()');nodes['buff-options'].children[0].click()}],
+ ['restart',({nodes})=>nodes.restart.click()],
+ ['death/redeploy',({run,nodes})=>{run('takeDamage(1000)');assert.equal(run('state'),'dead');nodes.restart.click()}],
+ ['home/start',({nodes})=>{nodes.home.click();nodes.start.click()}],
+];
+for(const role of ['rifle','blade'])for(const [name,transition] of transitions){
+ test(`${role} ${name} clears mixed holds and ignores old releases after reacquisition`,()=>{
+  const game=setup(),{run,events,nodes,forward}=game,fire=nodes.touchFire;
+  run(`selectedRole='${role}';start();enemies=[];capacitors=[];tacticalEvent=null;stats.dodge=0`);
+  down(events,'KeyW');forward.onpointerdown(pointer(11,forward));
+  events['canvas:mousedown']({button:0});fire.onpointerdown(pointer(12,fire));
+  assert.equal(run('combatHolds.keys.KeyW'),true);assert.equal(run('combatHolds.shooting'),true);
+  transition(game);assert.equal(run('state'),'playing');
+  run('enemies=[];capacitors=[];tacticalEvent=null');
+  const metric=role==='rifle'?'ammo':'comboStage',before=run(metric),z=run('player.z');
+  run('advanceFrame(.6)');
+  assert.equal(run('player.z'),z);assert.equal(run(metric),before);
+  assert.equal(!!run('combatHolds.keys.KeyW'),false);assert.equal(run('combatHolds.shooting'),false);
+  forward.onpointerdown(pointer(21,forward));fire.onpointerdown(pointer(22,fire));
+  assert.equal(run(metric),role==='rifle'?before-1:(before+1)%3);
+  forward.onpointerup(pointer(11,forward));fire.onpointercancel(pointer(12,fire));
+  forward.onlostpointercapture(pointer(11,forward));fire.onlostpointercapture(pointer(12,fire));
+  events.keyup({code:'KeyW'});events.mouseup({button:0});
+  run('advanceFrame(.1)');
+  assert.ok(Math.abs(run('player.z')-z-.5)<1e-9);
+  assert.equal(run('combatHolds.shooting'),true);
+  forward.onpointerup(pointer(21,forward));fire.onpointerup(pointer(22,fire));
+  const stopped=run(metric),stoppedZ=run('player.z');run('advanceFrame(.6)');
+  assert.equal(run('player.z'),stoppedZ);assert.equal(run(metric),stopped);
+ });
+}
+
+for(const role of ['rifle','blade'])for(const source of ['mouse','touch']){
+ test(`${role} ${source} performs one immediate attack and preserves continuous cadence`,()=>{
+  const {run,events,nodes}=setup();
+  run(`selectedRole='${role}';start();enemies=[];capacitors=[];tacticalEvent=null`);
+  if(source==='mouse')events['canvas:mousedown']({button:0});
+  else nodes.touchFire.onpointerdown(pointer(1,nodes.touchFire));
+  assert.equal(run('ammo'),role==='rifle'?29:30);
+  assert.equal(run('comboStage'),role==='blade'?0:-1);
+  assert.ok(Math.abs(run('shotCD')-(role==='rifle'?.14:.42))<1e-9);
+  run('advanceFrame(.28)');
+  assert.equal(run('ammo'),role==='rifle'?27:30);assert.equal(run('comboStage'),role==='blade'?0:-1);
+  run('advanceFrame(.14)');
+  assert.equal(run('ammo'),role==='rifle'?26:30);assert.equal(run('comboStage'),role==='blade'?1:-1);
+  if(source==='mouse')events.mouseup({button:0});
+  else nodes.touchFire.onpointerup(pointer(1,nodes.touchFire));
+  const ammo=run('ammo'),combo=run('comboStage');run('advanceFrame(.6)');
+  assert.equal(run('ammo'),ammo);assert.equal(run('comboStage'),combo);
+ });
+}
