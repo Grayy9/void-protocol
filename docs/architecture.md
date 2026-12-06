@@ -1,4 +1,4 @@
-# VOID PROTOCOL v1.5.9 架构
+# VOID PROTOCOL v1.5.10 架构
 
 项目是无第三方运行依赖的浏览器单人 Canvas 游戏。`dist/` 本身就是发布源文件，不需要打包或构建；Node.js 20 及以上用于本地静态服务、测试和检查工具。私人站点直接托管 `dist/`，无需 Node 服务。
 
@@ -14,6 +14,7 @@ flowchart TD
   Game --> World[presentation/world.js]
   Game --> Weapon[presentation/weapon.js]
   Game --> Forecast[combat-step.js / 只读战斗步预测]
+  Game --> Reload[reload.js / 换弹计时与单次机会]
   Forecast --> Rules[combat.js 等底层规则]
   Game --> Helpers[平铺规则、绘制与 HUD 辅助模块]
   World --> Projection[presentation/projection.js]
@@ -37,6 +38,10 @@ flowchart TD
 暂停与死亡战报共用 `#overlay-dialog`，其阅读起点由入口的 `pause(dead=false)` 负责。只有通过既有状态守卫的成功转换，在标题、战报、按钮和可见性更新完毕后，将 `scrollTop` / `scrollLeft` 清零，再以 `focus({preventScroll:true})` 聚焦 `#overlay-title`。标题的 `tabindex="-1"` 允许程序聚焦并保持普通 Tab 顺序；拒绝的重复调用保留当前阅读位置与焦点。从详情回到先前暂停的作战仍走同一转换，不新增通用弹窗框架或键盘策略。
 
 技能按钮文字由入口本地的 `renderSkillHud()` 单独拥有，只读取 `role` / `skillCD` 并写入 `#skill-button.textContent`。`sync()` 调用它，因此部署、波次整备、技能使用及资源收集等现有同步路径立即反映状态。通过既有守卫的 `pause` / `openDetails`，以及保留原有无守卫契约的 `showUpgrades`，在其他 HUD 快照旁调用它；被既有守卫拒绝的转换不重绘技能文字。正冷却采用护盾已有的 `Math.max(.1,Math.ceil((skillCD-1e-9)*10)/10).toFixed(1)`，显示容差不改变实际可用性。`renderCombatInfo` 继续经 `sync` 更新技能提示，保留 50 毫秒战斗信息与 100 毫秒雷达节奏；渲染器不推进时间，也不改变技能资源、费用或伤害。
+
+`reload.js` 无导入，以 `createReload`、`clearReload`、`beginReload`、`reloadView`、`attemptReload`、`advanceReload` 管理 `{remaining,duration,attempted}`。开始时捕获时长，活动中拒绝重新开始；只读 view 裁剪进度并统一判断含 `1e-9` 容差的 45%–65% 闭区间，已用机会优先显示 `missed`。正常与精准完成先清理状态，只各返回一次完成结果。模块沿用有效调用方的时长和秒数，不增加输入规范化。
+
+入口只保存一个 `reloadState`；本地 `clearReload` 和 `reloadProgress` 是薄包装。入口保留角色、作战状态、弹匣与备弹门槛，随后根据状态结果转移弹药、播放原有完成音效、发出精准反馈并同步 HUD。推进仍在 `updateStep` 原倒计时位置，位于通知计时之后、玩家移动之前；暂停、详情、强化和死亡不推进。开局、开波、回菜单在原位置清理全部字段。`nextCombatStep` 和武器帧继续使用名为 `reloading` 的秒数属性，值来自 `reloadState.remaining`；不新增预测候选、HUD 节奏或绘制布局。
 
 领域规则主要位于平铺的 `dist/*.js` 辅助模块中，按显式参数计算移动、攻击、成长与事件。部分历史模块同时导出规则和绘制方法，例如 `capacitors.js`、`sector-events.js`、`refraction.js`；`expansion.js` 也保留既有兼容重导出。它们并非全部纯规则层，这轮保留已有调用关系，不进行额外的大规模搬迁。
 
@@ -75,6 +80,7 @@ flowchart TD
 | `dist/presentation/world.js` | 世界绘制、深度排序及场景/实体/特效组合 |
 | `dist/presentation/weapon.js` | 第一人称步枪、相位刃和连段绘制 |
 | `dist/combat.js` | 掩体、射线、连续碰撞、弹药与弱点命中几何 |
+| `dist/reload.js` | 换弹剩余秒数、捕获时长、单次精准机会与共享只读窗口判定 |
 | `dist/progression.js` | 属性、强化过滤/抽选/预览、波次与敌方属性 |
 | `dist/blade.js` | 刃击/斩弹判定、挂钩锚点与路径移动 |
 | `dist/attacks.js` | 敌方攻击规划、发射、冲锋与轮转顺序 |
@@ -129,7 +135,7 @@ flowchart TD
 
 战斗切片模块在没有浏览器全局的 Node 中原生导入，使用实际移动、冲锋、终端、斩弹与圆形接触规则验证秒单位。原生用例覆盖零及小于 epsilon 的预算、逾期与非有限候选、持射和角色门槛、死亡跳过、延迟与零速弹丸、追踪弹原有四秒门槛、连续收窄及同轨迹多次接触的时长。掩体提前截断路径后，再检验终端、冲锋和弹丸的较短移动终点。冻结嵌套 snapshot 后重复查询，核对终端与全部借用对象未被修改；共享拾取测试独立验证 1.35 米边界、穿越比例和冻结输入。实际入口仍保留 `nextCombatStep`，已有包裹计数与收集、终端先修复后受击等回归保持原断言。
 
-原有作战回归保留共享运行时对入口闭包的访问，继续验证两角色、六战区、事件次序、连续碰撞、暂停冻结、波次强化与重开清理。设置使用原生 import 测试实例独立、存储异常、减少动态效果和双入口同步。表现层使用原生 import、冻结画面对象和记录 Canvas 指令验证投影、裁剪、深度顺序及没有 DOM/随机数副作用；六战区 × 双角色及暂停/菜单共 14 组绘制特征将浮点数归一到百万分之一，以容纳跨平台三角函数末位差异。
+原有作战回归保留共享运行时对入口闭包的访问，继续验证两角色、六战区、事件次序、连续碰撞、暂停冻结、波次强化与重开清理。换弹原生测试覆盖独立实例、全字段清理、捕获时长、活动中拒绝重启、冻结对象查询、进度裁剪、窗口边界与容差、早晚及重复尝试、完成后不重复返回事件。真实入口测试保留旧行为断言，观察实际声音实例的 play 调用，核对普通/精准完成、反馈寿命与重复操作；`.4` 秒换弹推进 `.38` 后持射，预测 `.04` 预算的下一步约为 `.02`，实际跨过终点并消费余量后为 ammo 29、reserve 22、shotCD 约 `.12`。原生 forecast 的数值 snapshot 和全部绘制特征不变。设置使用原生 import 测试实例独立、存储异常、减少动态效果和双入口同步。表现层使用原生 import、冻结画面对象和记录 Canvas 指令验证投影、裁剪、深度顺序及没有 DOM/随机数副作用；六战区 × 双角色及暂停/菜单共 14 组绘制特征将浮点数归一到百万分之一，以容纳跨平台三角函数末位差异。
 
 技能 HUD 回归在同一真实入口运行时通过菜单角色选择、部署、按钮 `click()` 和已注册 Q 键处理器验证即时文字，不调用 RAF 就断言成功技能的实际冷却与费用。两角色覆盖十分位边界、极小正余量、暂停/死亡/详情/强化快照及两秒冻结、重开/下一波就绪、冷却芯收集和周期刷新。重复拒绝技能同时核对资源、计数、报告、计时器和文案；暂停/详情拒绝案例保留既有 UI，强化则另测原有无守卫契约。自动化可证明下一次 50 毫秒刷新前的状态同步，浏览器手动操作另行记录。
 

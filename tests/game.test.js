@@ -31,9 +31,9 @@ test('game transitions: centered aim, upgrade freeze, choose once, boss and clea
  run('hitFlash=.5;recoil=.8;pause()');run('update(.1)');assert.equal(run('hitFlash'),.5);assert.equal(run('recoil'),.8);
  run('resume()');mouseAt(1279);run('openDetails()');assert.equal(run('lookStep(.1).yaw'),run('player.yaw'));run('closeDetails();wave=4;showUpgrades()');assert.ok(nodes['upgrade-wave'].textContent.includes('首领来袭'));
 
- run("selectedRole='rifle';start();ammo=5;reserve=40;skillCD=7;reloading=1;wave=1;player.x=0;player.z=30;spawnWave()");assert.equal(run('ammo'),30);assert.equal(run('reserve'),105);assert.equal(run('skillCD'),0);assert.equal(run('reloading'),0);assert.ok(run('enemies.every(e=>Math.hypot(e.x-player.x,e.z-player.z)>=10)'));assert.ok(run('enemies.every(e=>!blocked(e.x,e.z,covers,e.scale*.7))'));
+ run("selectedRole='rifle';start();ammo=5;reserve=40;skillCD=7;reloadState.remaining=1;wave=1;player.x=0;player.z=30;spawnWave()");assert.equal(run('ammo'),30);assert.equal(run('reserve'),105);assert.equal(run('skillCD'),0);assert.equal(run('reloadState.remaining'),0);assert.ok(run('enemies.every(e=>Math.hypot(e.x-player.x,e.z-player.z)>=10)'));assert.ok(run('enemies.every(e=>!blocked(e.x,e.z,covers,e.scale*.7))'));
  run("selectedRole='blade';start();hookCD=2;shotCD=.3;comboStage=2;skillCD=5;spawnWave()");assert.equal(run('hookCD'),0);assert.equal(run('comboStage'),-1);assert.equal(run('skillCD'),0);
- run("selectedRole='rifle';start();ammo=0;doReload();reloading=stats.reloadTime/2;sync()");assert.ok(nodes['reload-label'].textContent.includes('50%'));
+ run("selectedRole='rifle';start();ammo=0;doReload();reloadState.remaining=stats.reloadTime/2;sync()");assert.ok(nodes['reload-label'].textContent.includes('50%'));
 
 });
 

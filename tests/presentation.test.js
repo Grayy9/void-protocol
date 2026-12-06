@@ -35,7 +35,7 @@ const setup=(sector,role,state='playing')=>`
  sparks=[{x:1,y:2,z:4,vx:0,vy:0,vz:0,life:1,color:'#801234'}];
  hookInfo={state:'ready',target:{anchor:[3,2,9]}};grapple={anchor:[3,2,9]};
  bladeSwing={stage:1,elapsed:.25,duration:.5,from:{tx:.61,ty:.38,angle:0}};
- aiming=true;recoil=.8;ammo=17;reloading=.5;reloadDuration=1;
+ aiming=true;recoil=.8;ammo=17;reloadState.remaining=.5;reloadState.duration=1;
 `;
 const cases=['dock','reactor','rift','ice','garden','ruins'].flatMap(sector=>['rifle','blade'].map(role=>({sector,role,state:'playing',key:sector+'/'+role}))).concat([
  {sector:'dock',role:'rifle',state:'paused',key:'paused'},

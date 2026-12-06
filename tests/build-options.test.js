@@ -70,7 +70,7 @@ test('larger magazines reload using only available reserve',()=>{
  assert.deepEqual(reload(42,20,42),{ammo:42,reserve:20});
  const {run}=gameRuntime();
  run("applyBuff(stats,'magazine');ammo=30;reserve=50;doReload()");
- assert.ok(run('reloading')>0);
+ assert.ok(run('reloadState.remaining')>0);
  run('enemies.forEach(e=>e.cool=999);update(2)');
  assert.equal(run('ammo'),36);
  assert.equal(run('reserve'),44);

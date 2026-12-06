@@ -19,7 +19,7 @@ function skillRun(role){
  return runtime;
 }
 const combatSnapshot=run=>run(`JSON.stringify({
- state,role,hp,ammo,reserve,skillCD,shotCD,reloading,hookCD,shield,shieldTime,
+ state,role,hp,ammo,reserve,skillCD,shotCD,reloading:reloadState.remaining,hookCD,shield,shieldTime,
  gameTime,time,report,beams,bolts,feedback,comboStage,slashTime
 })`);
 
@@ -94,7 +94,7 @@ const blockedActions=[
  ['menu','$("home").click()',null],
  ['cooldown','skillCD=1.04',null],
  ['shot cooldown','shotCD=.2',null],
- ['reloading','reloading=.4',null],
+ ['reloading','reloadState.remaining=.4',null],
  ['low rifle ammo','ammo=3','rifle']
 ];
 for(const {role} of roles)for(const entry of ['button','keyboard']){
